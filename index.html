@@ -48,6 +48,7 @@ nav.tabs a:hover{color:var(--ink)}
 .av{width:26px;height:26px;border-radius:50%;flex:none;object-fit:cover;background:var(--sunk)}
 .av.sm{width:22px;height:22px}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
+.who > span > span:first-child{white-space:nowrap}
 .hits{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
 .hits button{border:0;border-radius:0;border-top:1px solid var(--line);text-align:left;display:flex;align-items:center;gap:10px;padding:8px 10px}
 .hits button:first-child{border-top:0}
@@ -172,6 +173,9 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
+.unidades-check{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:flex;flex-wrap:wrap;gap:8px 18px}
+.unidades-check legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
 .unidade-sel span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600}
 .unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
 #unidade-login .unidade-sel{padding:0}
@@ -217,7 +221,6 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
       <p class="muted">Controle semanal de reagentes, gasometria, material de coleta, testes rápidos e papelaria.</p>
     </div>
     <form id="form-entrar" class="stack" style="gap:12px" novalidate>
-      <div id="unidade-login"></div>
       <label class="f">Usuário<input id="li-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="f">Senha<input id="li-senha" type="password" autocomplete="current-password" required></label>
       <button class="primary" type="submit" id="li-btn">Entrar</button>
@@ -294,7 +297,7 @@ const ACOES = [
   ['auditoria', 'Ver auditoria, acessos e quem está online'],
 ];
 const S = {
-  uid:null, names:{}, usuarios:[], usrEdit:null, usrConfirm:null, usrSenha:null, presenca:[], aud:null,
+  uid:null, names:{}, usuarios:[], usrEdit:null, usrConfirm:null, usrSenha:null, presenca:[], aud:null, unidades:[], todasUnidades:[], vinculos:[], unidade:null, gen:0,
   cats:{}, notas:[], forns:[], atual:[], ready:false,
   painelCat:'todas',
   upd:null, nf:null, nfOpen:null, nfConfirm:null, nfFiltro:{forn:'', mes:'', q:''},
@@ -547,7 +550,7 @@ async function updSave(){
   S.busy = true; refreshUpdTotals();
   try {
     const payload = linhas.map(l => { const v = d.vals[l.id] || {}; return {id:l.id, entrada: parseNum(v.ent), valor: parseNum(v.val)}; });
-    const {error} = await sb.rpc('registrar_atualizacao', {p_categoria:d.cat, p_data:d.data, p_modo:d.modo, p_linhas:payload});
+    const {error} = await sb.rpc('registrar_atualizacao', {p_unidade:S.unidade, p_categoria:d.cat, p_data:d.data, p_modo:d.modo, p_linhas:payload});
     if (error) throw error;
     toast(`Atualização de ${CATNAME[d.cat]} salva: ${linhas.length} itens.`);
     S.upd = {cat:d.cat, data:today(), modo:d.modo, vals:{}, q:''};
@@ -670,7 +673,7 @@ async function nfSave(){
   if (!itens.length) { msg.textContent = 'Adicione pelo menos um item à nota.'; return; }
   msg.textContent = ''; S.busy = true; render();
   try {
-    const {data:id, error} = await sb.rpc('salvar_nota', {p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada});
+    const {data:id, error} = await sb.rpc('salvar_nota', {p_unidade:S.unidade, p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada});
     if (error) throw error;
     toast(`NF ${d.numero.trim()} ${d.editId ? 'atualizada' : 'cadastrada'}${d.entrada ? ' e lançada no estoque' : ''}.`);
     S.nf = null; S.nfOpen = id;
@@ -683,7 +686,7 @@ async function nfDelete(id){
   const n = S.notas.find(x => x._id === id); if (!n) return;
   S.busy = true;
   try {
-    const {error} = await sb.rpc('excluir_nota', {p_id:id}); if (error) throw error;
+    const {error} = await sb.rpc('excluir_nota', {p_unidade:S.unidade, p_id:id}); if (error) throw error;
     toast(`NF ${n.numero} excluída.`); S.nfConfirm = null; S.nfOpen = null;
     await carregar();
   } catch(e) { dbErr(e); }
@@ -775,7 +778,7 @@ async function itemSave(id){
   const cat = g('#ie-cat');
   S.busy = true;
   try {
-    const {error} = await sb.rpc('salvar_item', {p_id:id, p_categoria:cat, p_nome:nome, p_unidade:g('#ie-un').trim(), p_fornecedor:g('#ie-forn').trim(),
+    const {error} = await sb.rpc('salvar_item', {p_unidade:S.unidade, p_id:id, p_categoria:cat, p_nome:nome, p_unidade_medida:g('#ie-un').trim(), p_fornecedor:g('#ie-forn').trim(),
       p_minimo:minimo, p_saldo:saldo ?? 0, p_preco:preco, p_obs:g('#ie-obs').trim()});
     if (error) throw error;
     toast(id ? 'Item atualizado.' : 'Item adicionado.');
@@ -787,7 +790,7 @@ async function itemSave(id){
 async function itemDelete(id){
   if (!pode('itens')) return;
   const nome = S.cats[S.itensCat]?.itens?.[id]?.nome || 'Item';
-  try { const {error} = await sb.rpc('remover_item', {p_id:id}); if (error) throw error; toast(`${nome} removido do cadastro.`); await carregar(); }
+  try { const {error} = await sb.rpc('remover_item', {p_unidade:S.unidade, p_id:id}); if (error) throw error; toast(`${nome} removido do cadastro.`); await carregar(); }
   catch(e) { dbErr(e); }
   S.itemConfirm = null; render();
 }
@@ -828,15 +831,19 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'unEdit': S.unEdit = id || null; break;
+    case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.'); unSalvar(id, nome, null); return; }
+    case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
+    case 'unCriar': { const nome = ($('#un-nova')?.value || '').trim(); if (!nome) return toast('Informe o nome da nova unidade.'); unSalvar(null, nome, true); return; }
     case 'onlineToggle': S.onlineOpen = !S.onlineOpen; renderMe(); renderOnlinePop(); return;
     case 'onlineFechar': S.onlineOpen = false; renderMe(); renderOnlinePop(); return;
     case 'audAba': audDraft().aba = b.dataset.aba; break;
     case 'audOpen': { const a = audDraft(); a.open = a.open === id ? null : id; break; }
     case 'audCsv': audCsv(); return;
     case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
-      usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`); return; }
+      usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`, [...new Set([...unidadesDe(u._id), S.unidade])]); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
-      usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.'); return; }
+      usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.', marcadas('ue-un')); return; }
     case 'usrAtivo': { const u = usrById(id); if (!u || !pode('usuarios') || id === S.uid) return;
       usrUpdate(u, {ativo: u.ativo === false}, u.ativo === false ? 'Acesso reativado.' : 'Acesso desativado.'); return; }
     case 'usrSenhaSalvar': { if (!pode('usuarios')) return; const s = $('#us-senha')?.value || '';
@@ -958,7 +965,7 @@ function vUsuarios(){
 
   const pendHtml = pend.length ? `<section class="panel stack" style="gap:10px;border-color:var(--warn)"><h3>Aguardando liberação <span class="muted" style="font-weight:400">(${pend.length})</span></h3>
     <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Conta criada</th><th>Perfil</th><th></th></tr></thead><tbody>
-    ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'operador')}</td>
+    ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'operador')}<div class="muted" style="font-size:12px;margin-top:4px">Unidade: ${esc(unidadeAtual()?.nome || '')}</div></td>
       <td style="white-space:nowrap">${S.usrConfirm === u._id ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Recusar e apagar</button> <button class="sm" data-act="usrConfirm" data-id="">Cancelar</button>` :
       `<button class="primary sm" data-act="usrLiberar" data-id="${esc(u._id)}">Liberar acesso</button> <button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Recusar</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>` : '';
@@ -967,18 +974,20 @@ function vUsuarios(){
     const isMe = u._id === S.uid, conf = S.usrConfirm === u._id, ed = S.usrEdit === u._id, sen = S.usrSenha === u._id;
     return `<tr><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
       <td><b>${esc(perfilNome(u.perfil))}</b></td>
+      <td>${unidadesTexto(u)}</td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
       <td>${ultimoAcesso(u._id)}</td>
       <td>${ultimaAtividade(u._id)}</td>
       <td style="white-space:nowrap">${conf ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Apagar usuário</button> <button class="sm" data-act="usrConfirm" data-id="">Manter</button>` :
         `<button class="ghost sm" data-act="usrEdit" data-id="${esc(u._id)}">Editar</button><button class="ghost sm" data-act="usrSenha" data-id="${esc(u._id)}">Redefinir senha</button>${isMe ? '' : `<button class="ghost sm" data-act="usrAtivo" data-id="${esc(u._id)}">${u.ativo === false ? 'Reativar' : 'Desativar'}</button><button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Apagar</button>`}`}</td></tr>
-      ${ed ? `<tr class="detail"><td colspan="6"><div class="form">
+      ${ed ? `<tr class="detail"><td colspan="7"><div class="form">
         <label class="f w2">Nome<input id="ue-nome" value="${esc(u.nome||'')}"></label>
         <label class="f">Perfil${isMe ? `<select id="ue-perfil" disabled><option value="admin">Administrador</option></select>` : selPerfil('ue-perfil', u.perfil)}</label>
         <label class="f">Cargo / função<input id="ue-cargo" value="${esc(u.cargo||'')}" placeholder="Ex.: Técnico de laboratório"></label>
         <label class="f w2">Setor / turno<input id="ue-setor" value="${esc(u.setor||'')}" placeholder="Ex.: Bioquímica · diurno"></label>
+        ${unidadesCheck('ue-un', unidadesDe(u._id))}
       </div><div class="row" style="margin-top:12px"><button class="primary" data-act="usrSaveEdit" data-id="${esc(u._id)}">Salvar</button><button data-act="usrEdit" data-id="">Cancelar</button></div></td></tr>` : ''}
-      ${sen ? `<tr class="detail"><td colspan="6"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
+      ${sen ? `<tr class="detail"><td colspan="7"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
         <button class="primary" data-act="usrSenhaSalvar" data-id="${esc(u._id)}">Definir senha</button><button data-act="usrSenha" data-id="">Cancelar</button>
         <span class="muted" style="font-size:12.5px">Passe a senha à pessoa e peça para ela trocar em “Trocar senha” depois de entrar.</span></div></td></tr>` : ''}`;
   }).join('');
@@ -987,9 +996,48 @@ function vUsuarios(){
     ${novoUsuarioHtml(selPerfil)}
     <section class="stack" style="gap:10px">
       <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores · ${cont('consulta')} consulta)</span></h3>
-      <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="6" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
-    </section>${perfisCard}</div>`;
+      <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Unidades</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
+    </section>${unidadesAdminHtml()}${perfisCard}</div>`;
+}
+const unidadesDe = uid => S.vinculos.filter(v => v.usuario_id === uid).map(v => v.unidade_id);
+const nomeUnidade = id => (S.todasUnidades.find(u => u.id === id) || {}).nome || id;
+function unidadesTexto(u){
+  if (u.perfil === 'admin') return '<span class="muted">Todas (administrador)</span>';
+  const ids = unidadesDe(u._id);
+  return ids.length ? esc(ids.map(nomeUnidade).join(', ')) : '<span class="pill warn">Nenhuma</span>';
+}
+function unidadesCheck(prefixo, marcadas){
+  return `<fieldset class="unidades-check" style="grid-column:1/-1"><legend>Unidades com acesso</legend>
+    ${S.todasUnidades.map(u => `<label class="chk"><input type="checkbox" data-un-grupo="${prefixo}" value="${esc(u.id)}" ${marcadas.includes(u.id) ? 'checked' : ''}> ${esc(u.nome)}${u.ativa ? '' : ' <span class="muted">(desativada)</span>'}</label>`).join('')}
+    <span class="muted" style="font-size:12px;flex-basis:100%">O Administrador acessa todas as unidades, mesmo sem marcar.</span></fieldset>`;
+}
+const marcadas = prefixo => [...document.querySelectorAll(`[data-un-grupo="${prefixo}"]:checked`)].map(x => x.value);
+async function definirUnidades(uid, ids){
+  const {error} = await sb.rpc('admin_definir_unidades', {p_id:uid, p_unidades:ids});
+  if (error) throw error;
+}
+function unidadesAdminHtml(){
+  const cont = id => S.vinculos.filter(v => v.unidade_id === id).length;
+  return `<section class="stack" style="gap:10px"><h3>Unidades <span class="muted" style="font-weight:400">(${S.todasUnidades.length})</span></h3>
+    <div class="tablewrap"><table><thead><tr><th>Unidade</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr><td colspan="4"><div class="row"><input id="un-nome-edit" value="${esc(u.nome)}" style="flex:1;min-width:200px" aria-label="Nome da unidade">
+        <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
+      : `<tr><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td class="n">${cont(u.id)}</td>
+        <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
+        <td style="white-space:nowrap"><button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="panel row"><label class="f" style="flex:1;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
+      <button class="primary" data-act="unCriar" ${S.busy ? 'disabled' : ''}>Criar unidade</button>
+      <span class="muted" style="font-size:12.5px;flex-basis:100%">A unidade nova começa vazia, com as 5 categorias. Depois, cadastre os itens na aba Itens com a unidade selecionada no menu.</span></div>
+  </section>`;
+}
+async function unSalvar(id, nome, ativa){
+  S.busy = true;
+  try { const {error} = await sb.rpc('admin_salvar_unidade', {p_id:id, p_nome:nome, p_ativa:ativa}); if (error) throw error;
+    await carregarUnidades(); pintarSeletores(); toast(id ? 'Unidade atualizada.' : `Unidade ${nome} criada.`); S.unEdit = null; }
+  catch(e) { dbErr(e); }
+  S.busy = false; render();
 }
 function novoUsuarioHtml(selPerfil){
   const n = S.novoUsr || {};
@@ -1001,6 +1049,7 @@ function novoUsuarioHtml(selPerfil){
       <label class="f">Perfil${selPerfil('nu-perfil', n.perfil || 'operador')}</label>
       <label class="f">Cargo / função<input id="nu-cargo" value="${esc(n.cargo||'')}" placeholder="Ex.: Técnico"></label>
       <label class="f w2">Setor / turno<input id="nu-setor" value="${esc(n.setor||'')}" placeholder="Ex.: Hematologia · noturno"></label>
+      ${unidadesCheck('nu-un', n.unidades || [S.unidade])}
     </div>
     <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
       <button class="primary" data-act="usrCriar" ${S.busy ? 'disabled' : ''}>Cadastrar usuário</button></div>
@@ -1009,34 +1058,37 @@ function novoUsuarioHtml(selPerfil){
 async function usrCriar(){
   if (!pode('usuarios') || S.busy) return;
   const g = id => ($(id)?.value || '').trim();
-  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor')};
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un')};
   S.novoUsr = n;
   if (!n.nome) return toast('Informe o nome.');
   if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
   if (n.senha.length < 6) return toast('A senha provisória precisa ter pelo menos 6 caracteres.');
   if (S.usuarios.some(u => u.usuario === n.usuario)) return toast('Esse usuário já existe.');
+  if (n.perfil !== 'admin' && !n.unidades.length) return toast('Marque pelo menos uma unidade para este usuário.');
   S.busy = true; render();
   try {
     // cliente separado, sem guardar sessão: cria a conta sem desconectar o administrador
-    const tmp = window.supabase.createClient(unidade.supabaseUrl, unidade.supabaseAnonKey, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'insumos-cadastro'}});
+    const tmp = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'insumos-cadastro'}});
     const {data, error} = await tmp.auth.signUp({email: emailDe(n.usuario), password: n.senha, options:{data:{usuario:n.usuario, nome:n.nome}}});
     if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Esse usuário já existe.' : /signups? (are )?not allowed|disabled/i.test(error.message) ? 'O Supabase está com novos cadastros desligados. Ligue “Allow new users to sign up” em Authentication (veja o guia).' : error.message);
     const id = data?.user?.id; if (!id) throw new Error('O Supabase não devolveu o novo usuário. Confira se “Confirm email” está desligado.');
     try { await tmp.auth.signOut(); } catch(e) {}
     const r = await sb.rpc('admin_atualizar_usuario', {p_id:id, p_nome:n.nome, p_cargo:n.cargo, p_setor:n.setor, p_perfil:n.perfil, p_ativo:true});
     if (r.error) throw r.error;
+    await definirUnidades(id, n.unidades);
     toast(`${n.nome} cadastrado como ${perfilNome(n.perfil)}. Login: ${n.usuario}`);
     S.novoUsr = null;
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
-async function usrUpdate(u, patch, msg){
+async function usrUpdate(u, patch, msg, unidades){
   S.busy = true;
   try {
     const x = {...u, ...patch};
     const {error} = await sb.rpc('admin_atualizar_usuario', {p_id:u._id, p_nome:x.nome||'', p_cargo:x.cargo||'', p_setor:x.setor||'', p_perfil:x.perfil, p_ativo:x.ativo !== false});
     if (error) throw error;
+    if (unidades) await definirUnidades(u._id, unidades);
     if (msg) toast(msg);
     await carregar();
   } catch(e) { dbErr(e); }
@@ -1052,7 +1104,7 @@ async function heartbeat(forcar){
   if (!sb || !S.uid) return;
   const agora = Date.now(); if (!forcar && agora - ultimoSinal < 3000) return;
   ultimoSinal = agora;
-  try { await sb.rpc('marcar_presenca', {p_tela: route()}); } catch(e) {}
+  try { await sb.rpc('marcar_presenca', {p_tela: route(), p_unidade: S.unidade}); } catch(e) {}
 }
 async function carregarPresenca(){
   const r = await sb.from('presenca').select('*');
@@ -1074,7 +1126,7 @@ function renderOnlinePop(){
   const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
   box.innerHTML = `<div class="row spread"><h3 class="row" style="gap:8px"><span class="dot-on"></span>Online agora (${on.length})</h3><button type="button" class="ghost sm" data-act="onlineFechar">Fechar</button></div>
     ${on.length ? `<ul>${on.map(pr => { const u = usrById(pr.usuario_id);
-      return `<li><span>${pessoa(pr.usuario_id)}</span><span class="meta">${esc(perfilNome(u?.perfil))} · ${esc(TELAS[pr.tela] || pr.tela || '—')}<br>desde ${fmtH(pr.entrou_em)} · ${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</span></li>`; }).join('')}</ul>`
+      return `<li><span>${pessoa(pr.usuario_id)}</span><span class="meta">${esc(perfilNome(u?.perfil))} · ${esc(TELAS[pr.tela] || pr.tela || '—')}${pr.unidade_id ? '<br>' + esc(nomeUnidade(pr.unidade_id)) : ''}<br>desde ${fmtH(pr.entrou_em)} · ${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</span></li>`; }).join('')}</ul>`
       : '<div class="muted">Ninguém com o sistema aberto agora.</div>'}
     <div class="muted" style="font-size:12px">Atualiza a cada 30 segundos.</div>`;
 }
@@ -1107,8 +1159,8 @@ async function audCarregar(){
   const ini = new Date(a.de + 'T00:00:00').toISOString(), fim = new Date(new Date(a.ate + 'T00:00:00').getTime() + 86400000).toISOString();
   try {
     const [l, ac] = await Promise.all([
-      sb.from('atualizacoes').select('*').gte('criado_em', ini).lt('criado_em', fim).order('criado_em', {ascending:false}).limit(3000),
-      sb.from('acessos').select('*').gte('entrou_em', ini).lt('entrou_em', fim).order('entrou_em', {ascending:false}).limit(3000),
+      sb.from('atualizacoes').select('*').eq('unidade_id', S.unidade).gte('criado_em', ini).lt('criado_em', fim).order('criado_em', {ascending:false}).limit(3000),
+      sb.from('acessos').select('*').eq('unidade_id', S.unidade).gte('entrou_em', ini).lt('entrou_em', fim).order('entrou_em', {ascending:false}).limit(3000),
     ]);
     if (l.error) throw l.error;
     a.rows = (l.data || []).map(x => ({_id:String(x.id), data:x.data, categoria:x.categoria, modo:x.modo, nf:x.nf, autor:x.autor || (x.autor_nome ? 'legado:' + x.autor_nome : null), autorNome:x.autor_nome, criadoEm:x.criado_em, linhas:x.linhas || []}));
@@ -1189,60 +1241,53 @@ function dbErr(e){
 
 // ---------- dados ----------
 const CFG = window.INSUMOS_CONFIG || {};
-// Cada unidade tem a sua própria base (projeto Supabase) e os seus próprios usuários
-const UNIDADES = (Array.isArray(CFG.unidades) && CFG.unidades.length ? CFG.unidades
-  : [{id:'principal', nome:'Unidade principal', supabaseUrl:CFG.supabaseUrl, supabaseAnonKey:CFG.supabaseAnonKey}])
-  .filter(u => u && u.supabaseUrl && u.supabaseAnonKey && !/COLE_AQUI/.test(u.supabaseUrl + u.supabaseAnonKey));
-const clientes = {};
+const configOk = CFG.supabaseUrl && CFG.supabaseAnonKey && !/COLE_AQUI/.test(CFG.supabaseUrl + CFG.supabaseAnonKey);
+const sb = configOk && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{storageKey:'biolab-insumos'}}) : null;
+const emailDe = usuario => `${String(usuario).trim().toLowerCase()}@${CFG.dominioUsuarios || 'usuarios.insumos-sj.app'}`;
+
+// ---------- unidades ----------
+// Todas as unidades ficam na mesma base; cada registro pertence a uma unidade e o banco só mostra as liberadas.
 function lerUnidadeSalva(){ try { return localStorage.getItem('insumos-unidade'); } catch(e) { return null; } }
 function salvarUnidade(id){ try { localStorage.setItem('insumos-unidade', id); } catch(e) {} }
-let unidade = UNIDADES.find(u => u.id === lerUnidadeSalva()) || UNIDADES[0] || null;
-function clienteDe(u){
-  if (!u || !window.supabase) return null;
-  if (!clientes[u.id]) {
-    const c = window.supabase.createClient(u.supabaseUrl, u.supabaseAnonKey, {auth:{storageKey:'insumos-' + u.id}});
-    c.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && c === sb) mostrar('auth'); });
-    clientes[u.id] = c;
-  }
-  return clientes[u.id];
-}
-let sb = clienteDe(unidade);
-const emailDe = usuario => `${String(usuario).trim().toLowerCase()}@${CFG.dominioUsuarios || 'usuarios.insumos-sj.app'}`;
-function seletorUnidade(id){
-  return `<label class="f unidade-sel"><span>Unidade</span><select id="${id}" data-unidade aria-label="Unidade">${UNIDADES.map(u => `<option value="${esc(u.id)}" ${u.id === unidade?.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></label>`;
+const unidadeAtual = () => S.unidades.find(u => u.id === S.unidade) || null;
+async function carregarUnidades(){
+  const [un, uu] = await Promise.all([sb.from('unidades').select('*').order('nome'), sb.from('usuario_unidades').select('*')]);
+  if (un.error) throw un.error;
+  S.todasUnidades = un.data || [];
+  S.vinculos = uu.data || [];
+  const admin = perfilAtual() === 'admin';
+  S.unidades = S.todasUnidades.filter(u => u.ativa && (admin || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === u.id)));
+  if (!S.unidades.some(u => u.id === S.unidade)) S.unidade = (S.unidades.find(u => u.id === lerUnidadeSalva()) || S.unidades[0] || {}).id || null;
 }
 function pintarSeletores(){
-  const a = $('#unidade-side'), b = $('#unidade-login');
-  if (a) a.innerHTML = seletorUnidade('sel-unidade-side');
-  if (b) b.innerHTML = seletorUnidade('sel-unidade-login');
-  document.title = `${unidade ? unidade.nome + ' · ' : ''}Biolaboratório - Controle de Insumos`;
+  const a = $('#unidade-side');
+  if (a) a.innerHTML = S.unidades.length ? `<label class="f unidade-sel"><span>Unidade</span><select id="sel-unidade-side" data-unidade aria-label="Unidade">${S.unidades.map(u => `<option value="${esc(u.id)}" ${u.id === S.unidade ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></label>` : '';
+  const u = unidadeAtual();
+  document.title = `${u ? u.nome + ' · ' : ''}Biolaboratório - Controle de Insumos`;
 }
 async function trocarUnidade(id){
-  const u = UNIDADES.find(x => x.id === id); if (!u || u.id === unidade?.id) return;
-  try { if (S.uid) await sb.rpc('sair_presenca'); } catch(e) {}
-  unidade = u; salvarUnidade(u.id); sb = clienteDe(u);
-  // limpa tudo da unidade anterior
-  S.gen = (S.gen || 0) + 1;
-  Object.assign(S, {uid:null, ready:false, cats:{}, notas:[], forns:[], atual:[], usuarios:[], names:{}, presenca:[], cm:{},
-    upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, usrEdit:null, usrConfirm:null, usrSenha:null, novoUsr:null,
-    itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, onlineOpen:false, minhaSenha:false, busy:false});
-  renderOnlinePop(); renderSenhaPropria();
+  if (!S.unidades.some(u => u.id === id) || id === S.unidade) return;
+  S.unidade = id; salvarUnidade(id);
+  S.gen = (S.gen || 0) + 1;   // descarta carregamentos da unidade anterior
+  Object.assign(S, {ready:false, cats:{}, notas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null,
+    itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, busy:false});
   $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
-  pintarSeletores(); authMsg('');
+  pintarSeletores();
   location.hash = 'painel';
-  await iniciarSessao();
-  toast(`Unidade: ${u.nome}`);
+  try { await carregar(); } catch(e) { dbErr(e); }
+  heartbeat(true); render();
+  toast(`Unidade: ${unidadeAtual()?.nome || ''}`);
 }
 document.addEventListener('change', e => { if (e.target.matches('[data-unidade]')) { e.target.blur(); trocarUnidade(e.target.value); } });
 
 async function carregar(){
   const gen = S.gen;
   const [cats, itens, precos, notas, atual, forns, perfis] = await Promise.all([
-    sb.from('categorias').select('*').order('ordem'),
-    sb.from('itens').select('*'),
+    sb.from('categorias').select('*').eq('unidade_id', S.unidade).order('ordem'),
+    sb.from('itens').select('*').eq('unidade_id', S.unidade),
     sb.from('item_precos').select('*'),
-    sb.from('notas').select('*'),
-    sb.from('atualizacoes').select('*').order('criado_em', {ascending:false}).limit(400),
+    sb.from('notas').select('*').eq('unidade_id', S.unidade),
+    sb.from('atualizacoes').select('*').eq('unidade_id', S.unidade).order('criado_em', {ascending:false}).limit(400),
     sb.from('fornecedores').select('*'),
     sb.from('perfis').select('*'),
   ]);
@@ -1264,7 +1309,7 @@ async function carregar(){
     return {_id:String(a.id), data:a.data, categoria:a.categoria, modo:a.modo, nf:a.nf, autor, criadoEm:a.criado_em, linhas:a.linhas||[]};
   });
   buildConsumo();
-  if (perfilAtual() === 'admin') await carregarPresenca();
+  if (perfilAtual() === 'admin') { await carregarPresenca(); try { await carregarUnidades(); pintarSeletores(); } catch(e) {} }
   S.ready = true;
   setSync('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}));
 }
@@ -1301,6 +1346,14 @@ async function iniciarSessao(){
     $('#pend-txt').textContent = me ? `Olá, ${me.nome || me.usuario}. Sua conta (@${me.usuario}) foi criada, mas ainda não foi liberada ou está desativada. Peça a um administrador do sistema para liberar seu acesso na aba Usuários.` : 'Não encontramos seu cadastro. Fale com um administrador.';
     mostrar('pendente'); return;
   }
+  S.usuarios = [{_id:me.id, usuario:me.usuario, nome:me.nome, perfil:me.perfil, ativo:me.ativo}];   // provisório, para saber o perfil
+  try { await carregarUnidades(); } catch(e) { dbErr(e); }
+  if (gen !== S.gen) return;
+  if (!S.unidade) {
+    $('#pend-txt').textContent = `Olá, ${me.nome || me.usuario}. Seu acesso está ativo, mas nenhuma unidade foi liberada para você. Peça a um administrador para marcar a(s) sua(s) unidade(s) na aba Usuários.`;
+    mostrar('pendente'); return;
+  }
+  salvarUnidade(S.unidade); pintarSeletores();
   mostrar('app');
   heartbeat(true);
   try { await carregar(); } catch(e) { dbErr(e); }
@@ -1310,16 +1363,16 @@ async function iniciarSessao(){
 async function sair(){
   try { await sb.rpc('sair_presenca'); } catch(e) {}
   S.onlineOpen = false; renderOnlinePop();
-  await sb.auth.signOut(); S.uid = null; S.ready = false; S.upd = null; S.nf = null; S.minhaSenha = false; renderSenhaPropria();
+  await sb.auth.signOut(); S.uid = null; S.ready = false; S.gen++; S.unidades = []; S.unidade = null; S.aud = null; S.upd = null; S.nf = null; S.minhaSenha = false; renderSenhaPropria();
   $('#li-senha').value = ''; authMsg(''); mostrar('auth');
 }
 
 async function boot(){
   if (!sb) {
-    document.body.innerHTML = `<div class="auth"><div class="authcard"><h1 style="font-size:20px">Falta configurar o sistema</h1><p class="muted">Abra o arquivo <b>config.js</b> e cadastre pelo menos uma unidade com a URL e a chave pública do projeto Supabase, como explica o guia de instalação.</p></div></div>`;
+    document.body.innerHTML = `<div class="auth"><div class="authcard"><h1 style="font-size:20px">Falta configurar o sistema</h1><p class="muted">Abra o arquivo <b>config.js</b> e cole a URL e a chave pública do projeto Supabase, como explica o guia de instalação.</p></div></div>`;
     return;
   }
-  S.gen = 0;
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') mostrar('auth'); });
   await iniciarSessao();
   // atualiza sozinho a cada minuto enquanto a página estiver aberta
   setInterval(async () => { if (document.hidden || !S.ready || S.busy) return; try { await carregar(); render(); } catch(e) {} }, 60000);
