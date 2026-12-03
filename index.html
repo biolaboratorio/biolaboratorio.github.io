@@ -392,8 +392,8 @@ function vPainel(){
         <div class="legend"><span><i style="background:var(--ok)"></i>OK</span><span><i style="background:var(--warn)"></i>Repor</span><span><i style="background:var(--crit)"></i>Zerado</span></div></div>${catRows}</section>
     <section class="stack" style="gap:10px">
       <div class="row spread"><h3>Precisa de atenção <span class="muted" style="font-weight:400">(${attn.length})</span></h3><div class="chips">${chips}</div></div>
-      <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Fornecedor</th>${fin ? '<th class="n">Último preço</th>' : ''}<th>Situação</th></tr></thead>
-      <tbody>${attn.length ? attn.map(i => `<tr><td>${esc(i.nome)}</td><td><span class="row" style="gap:6px">${capDot(i.cat)}${esc(CATNAME[i.cat])}</span></td><td class="n">${fmtN(i.saldo)} <span class="muted">${esc(i.unidade||'')}</span></td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">—</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${esc(i.fornecedor||'—')}</td>${fin ? `<td class="n">${fmtR(i.ultimoPreco)}</td>` : ''}<td>${pill(i.st)}</td></tr>`).join('') : `<tr><td colspan="8" class="empty">Nada pendente nesta categoria.</td></tr>`}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Fornecedor</th><th>Situação</th></tr></thead>
+      <tbody>${attn.length ? attn.map(i => `<tr><td>${esc(i.nome)}</td><td><span class="row" style="gap:6px">${capDot(i.cat)}${esc(CATNAME[i.cat])}</span></td><td class="n">${fmtN(i.saldo)} <span class="muted">${esc(i.unidade||'')}</span></td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">—</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${esc(i.fornecedor||'—')}</td><td>${pill(i.st)}</td></tr>`).join('') : `<tr><td colspan="7" class="empty">Nada pendente nesta categoria.</td></tr>`}</tbody></table></div>
     </section>
   </div>`;
 }
