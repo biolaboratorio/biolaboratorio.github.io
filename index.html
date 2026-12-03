@@ -371,11 +371,6 @@ function vPainel(){
       </div></div>`;
   }).join('');
 
-  const porForn = {};
-  S.notas.forEach(n => { const f = n.fornecedor || 'Sem fornecedor'; porForn[f] ??= {t:0, c:0}; porForn[f].t += notaTotal(n)||0; porForn[f].c++; });
-  const fl = Object.entries(porForn).sort((a,b) => b[1].t - a[1].t);
-  const fmax = Math.max(1, ...fl.map(f => f[1].t));
-  const fornHtml = fl.length ? `<div class="hbar">${fl.map(([f,v]) => `<span>${esc(f)}</span><div class="t"><span style="width:${v.t/fmax*100}%"></span></div><span class="num">${v.t ? fmtR(v.t) : '—'} <span class="muted">· ${v.c} NF</span></span>`).join('')}</div>` : `<div class="empty">Nenhuma nota cadastrada ainda.</div>`;
 
   const attn = st.filter(i => i.st !== 'ok' && (S.painelCat === 'todas' || i.cat === S.painelCat))
     .sort((a,b) => (a.st === b.st ? 0 : a.st === 'crit' ? -1 : 1) || a.nome.localeCompare(b.nome));
@@ -393,12 +388,8 @@ function vPainel(){
       <div class="kpi crit"><span class="eyebrow">Zerados</span><b>${zer}</b><small>saldo igual a zero</small></div>
       <div class="kpi warn"><span class="eyebrow">Repor</span><b>${rep}</b><small>no mínimo ou &lt; 1 semana de uso</small></div>
     </div>
-    <div class="grid2" ${fin ? '' : 'style="grid-template-columns:minmax(0,1fr)"'}>
-      <section class="panel"><div class="row spread" style="margin-bottom:4px"><h3>Por categoria</h3>
+    <section class="panel"><div class="row spread" style="margin-bottom:4px"><h3>Por categoria</h3>
         <div class="legend"><span><i style="background:var(--ok)"></i>OK</span><span><i style="background:var(--warn)"></i>Repor</span><span><i style="background:var(--crit)"></i>Zerado</span></div></div>${catRows}</section>
-      ${fin ? `<section class="panel stack" style="gap:12px"><h3>Compras por fornecedor</h3>${fornHtml}
-        <p class="muted" style="margin:0;font-size:12px">Notas importadas da planilha não têm quantidade, por isso o total delas aparece como “—”. Edite a nota e informe as quantidades para entrar na soma.</p></section>` : ''}
-    </div>
     <section class="stack" style="gap:10px">
       <div class="row spread"><h3>Precisa de atenção <span class="muted" style="font-weight:400">(${attn.length})</span></h3><div class="chips">${chips}</div></div>
       <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Fornecedor</th>${fin ? '<th class="n">Último preço</th>' : ''}<th>Situação</th></tr></thead>
@@ -593,9 +584,18 @@ function notasKpis(){
   const mes = today().slice(0,7);
   const notasMes = S.notas.filter(n => (n.data||'').slice(0,7) === mes);
   const gastoMes = notasMes.reduce((s,n) => s + (notaTotal(n)||0), 0);
-  return `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+  const porForn = {};
+  S.notas.forEach(n => { const f = n.fornecedor || 'Sem fornecedor'; porForn[f] ??= {t:0, c:0}; porForn[f].t += notaTotal(n)||0; porForn[f].c++; });
+  const fl = Object.entries(porForn).sort((a,b) => b[1].t - a[1].t || b[1].c - a[1].c);
+  const fmax = Math.max(1, ...fl.map(f => f[1].t));
+  const fornHtml = fl.length ? `<div class="hbar">${fl.map(([f,v]) => `<span>${esc(f)}</span><div class="t"><span style="width:${v.t/fmax*100}%"></span></div><span class="num">${v.t ? fmtR(v.t) : '—'} <span class="muted">· ${v.c} NF</span></span>`).join('')}</div>` : `<div class="empty">Nenhuma nota cadastrada ainda.</div>`;
+  return `<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)">
+  <div class="kpis" style="grid-template-columns:minmax(0,1fr)">
     <div class="kpi"><span class="eyebrow">Valor em estoque</span><b>${fmtR(valor)}</b><small>saldo × último preço conhecido${semPreco ? ` · ${semPreco} itens com saldo ainda sem preço` : ''}</small></div>
     <div class="kpi"><span class="eyebrow">Compras no mês</span><b>${fmtR(gastoMes)}</b><small>${notasMes.length} nota${notasMes.length===1?'':'s'} em ${mes.slice(5)}/${mes.slice(0,4)}</small></div>
+  </div>
+  <section class="panel stack" style="gap:12px"><h3>Compras por fornecedor <span class="muted" style="font-weight:400">(todas as notas)</span></h3>${fornHtml}
+    <p class="muted" style="margin:0;font-size:12px">Notas importadas da planilha não têm quantidade, por isso o total delas aparece como “—”. Edite a nota e informe as quantidades para entrar na soma.</p></section>
   </div>`;
 }
 function nfTotalsRefresh(){
