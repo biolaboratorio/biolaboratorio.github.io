@@ -461,7 +461,7 @@ function histItem(a, open){
 
 // ---------- ATUALIZAÇÃO SEMANAL ----------
 function updDraft(){
-  if (!S.upd) S.upd = {cat:'reagentes', data:today(), modo:'consumo', vals:{}, q:''};
+  if (!S.upd) S.upd = {cat:'reagentes', data:today(), modo:'contagem', vals:{}, q:''};
   return S.upd;
 }
 function calcLine(it, v){
@@ -496,14 +496,11 @@ function vAtualizar(){
   const hist = S.atual.filter(a => a.categoria === d.cat).slice(0, 12).map(a => histItem(a)).join('');
   return `<div class="stack">
     <div><div class="eyebrow">Lançamento semanal</div><h2>Atualização semanal</h2>
-      <p class="muted" style="margin:6px 0 0;max-width:70ch">Escolha a categoria e informe o que foi usado na semana; o sistema abate do saldo de cada item. Se preferir, troque para contagem física e digite quanto há na prateleira: o consumo é calculado pela diferença. Itens deixados em branco não mudam.</p></div>
+      <p class="muted" style="margin:6px 0 0;max-width:70ch">Escolha a categoria e digite, em Contagem, quanto há de cada item na prateleira. O sistema atualiza o saldo e calcula o consumo da semana pela diferença. Se chegou material sem nota, informe em Recebido. Itens deixados em branco não mudam.</p></div>
     <div class="chips">${chips}</div>
     <div class="panel row spread">
       <div class="row">
         <label class="f">Data da atualização<input type="date" id="upd-data" data-upd="data" value="${esc(d.data)}"></label>
-        <div class="f"><span class="f" style="font-size:12px">Como lançar</span><div class="seg" role="group" aria-label="Modo">
-          <button data-act="updModo" data-modo="consumo" aria-pressed="${d.modo==='consumo'}">Informar consumo</button>
-          <button data-act="updModo" data-modo="contagem" aria-pressed="${d.modo==='contagem'}">Informar contagem</button></div></div>
       </div>
       <label class="f" style="flex:1;max-width:320px">Buscar item<input id="upd-q" data-upd="q" type="search" placeholder="Ex.: creatinina" value="${esc(d.q)}"></label>
     </div>
@@ -802,7 +799,7 @@ document.addEventListener('click', e => {
     case 'goUpd': updDraft().cat = cat; return;
     case 'histToggle': S.histOpen = S.histOpen === id ? null : id; break;
     case 'updCat': { const d = updDraft(); if (d.cat !== cat) { d.cat = cat; d.vals = {}; d.q=''; } break; }
-    case 'updModo': updDraft().modo = b.dataset.modo; S.upd.vals = Object.fromEntries(Object.entries(S.upd.vals).map(([k,v]) => [k, {ent:v.ent, val:''}])); break;
+    
     case 'updClear': S.upd.vals = {}; break;
     case 'updSave': updSave(); return;
     case 'nfAddLine': S.nf.linhas.push({ref:'',qtd:'',vu:''}); render(); $(`#nf-ref-${S.nf.linhas.length-1}`)?.focus(); return;
