@@ -40,17 +40,9 @@ img{max-width:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px;padding-block:12px 4px;flex-wrap:wrap}
-.brand h1{font-family:var(--f-display);font-weight:800;font-size:19px;letter-spacing:-.01em;margin:0}
-.brand .sub{color:var(--muted);font-size:12.5px}
-.caps{display:flex;gap:4px;margin-left:auto}
 .caps i{width:10px;height:10px;border-radius:50%;display:block}
-nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 nav.tabs::-webkit-scrollbar{display:none}
-nav.tabs a{padding:10px 14px;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap;border-bottom:2px solid transparent}
 nav.tabs a:hover{color:var(--ink)}
-nav.tabs .me{margin-left:auto;display:flex;align-items:center;gap:8px;padding-inline:8px;white-space:nowrap;font-size:12.5px;color:var(--muted)}
 .av{width:26px;height:26px;border-radius:50%;flex:none;object-fit:cover;background:var(--sunk)}
 .av.sm{width:22px;height:22px}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
@@ -60,7 +52,6 @@ nav.tabs .me{margin-left:auto;display:flex;align-items:center;gap:8px;padding-in
 .hits button:hover{background:var(--sunk)}
 .matrix td.c{text-align:center}
 .yes{color:var(--ok);font-weight:700} .no{color:var(--muted)}
-nav.tabs a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 main{padding-block:20px 120px}
 h2{font-family:var(--f-display);font-weight:700;font-size:22px;margin:0;text-wrap:balance;letter-spacing:-.01em}
 h3{font-family:var(--f-display);font-weight:600;font-size:15px;margin:0}
@@ -125,7 +116,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg button{border:0;border-radius:0;padding:7px 12px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.savebar{position:fixed;left:var(--side-w);right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .savebar .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:12px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:20;font-weight:500;max-width:calc(100% - 32px)}
 .notice{border:1px solid var(--line);background:var(--sunk);border-radius:var(--r);padding:10px 14px;font-size:13px}
@@ -150,10 +141,48 @@ details summary{cursor:pointer}
 .authcard input{width:100%}
 .authcard .primary{padding:10px 14px}
 .av.ini{display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft)}
-.me .who-n{color:var(--ink);font-weight:500}
+.caps{display:flex;gap:4px}
+/* Menu lateral */
+:root{--side-w:236px}
+.shell{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px;padding:20px 12px calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.side-brand{display:flex;flex-direction:column;gap:6px;padding-inline:8px}
+.side-brand h1{font-family:var(--f-display);font-weight:800;font-size:18px;letter-spacing:-.01em;margin:0;line-height:1.15}
+.side-brand .sub{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.side-brand .sub .ghost{padding:2px 4px}
+nav.tabs{display:flex;flex-direction:column;gap:2px}
+nav.tabs a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap}
+nav.tabs a:hover{background:var(--sunk);color:var(--ink)}
+nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.ic{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.me{margin-top:auto;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding:14px 8px 0;font-size:12.5px;color:var(--muted)}
+.me .online-badge{align-self:flex-start}
+.me-who{display:flex;align-items:center;gap:10px;min-width:0}
+.me-who .who-n{display:block;color:var(--ink);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-acts{display:flex;flex-direction:column;gap:2px}
+.side-btn{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--muted);padding:7px 6px;border-radius:6px;font-weight:500;text-align:left}
+.side-btn:hover{background:var(--sunk);color:var(--ink)}
+.side-btn .ic{width:17px;height:17px}
+.content{min-width:0}
+@media (max-width:860px){
+  :root{--side-w:0px}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{position:sticky;top:0;z-index:5;height:auto;overflow:visible;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line)}
+  .side-brand{flex:1;padding:0;min-width:0}
+  .side-brand .caps{display:none}
+  .side-brand h1{font-size:16px}
+  .me{margin:0;border:0;padding:0;flex-direction:row;align-items:center;gap:6px}
+  .me-who{display:none}
+  .me-acts{flex-direction:row}
+  .side-btn span{display:none}
+  nav.tabs{order:3;flex-basis:100%;flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:2px;margin-inline:-6px}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs a{flex-direction:column;gap:3px;padding:6px 10px;font-size:11px}
+  .online-pop{left:auto;right:16px;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 120px)}
+}
 .tabs a.online-badge,.online-badge{display:inline-flex;border-bottom:0;align-items:center;gap:6px;color:var(--ok);font-weight:600;text-decoration:none;padding:3px 9px;border-radius:999px;background:var(--ok-soft);font-size:12px;line-height:1.3}
 .online-badge{border:0;cursor:pointer;font-family:inherit}
-.online-pop{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 92px);right:max(16px,env(safe-area-inset-right,0px));width:min(420px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.online-pop{position:fixed;z-index:30;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:calc(var(--side-w) + 12px);width:min(420px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .online-pop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .online-pop li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .online-pop li:first-child{border-top:0}
@@ -162,7 +191,6 @@ details summary{cursor:pointer}
 .dot-off{width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block}
 .filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 @media (max-width:900px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){nav.tabs .me{display:none}}
 </style>
 </head>
 <body>
@@ -191,30 +219,30 @@ details summary{cursor:pointer}
   </div>
 </section>
 
-<div id="app" hidden>
-<header class="top">
-  <div class="wrap">
-    <div class="brand">
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <div class="side-brand">
+      <div class="caps" aria-hidden="true"><i style="background:var(--c-reagentes)"></i><i style="background:var(--c-gasometria)"></i><i style="background:var(--c-coleta)"></i><i style="background:var(--c-testes)"></i><i style="background:var(--c-papelaria)"></i></div>
       <h1>Insumos São João</h1>
       <span class="sub" id="sync">Conectando…</span>
-      <div class="caps" aria-hidden="true"><i style="background:var(--c-reagentes)"></i><i style="background:var(--c-gasometria)"></i><i style="background:var(--c-coleta)"></i><i style="background:var(--c-testes)"></i><i style="background:var(--c-papelaria)"></i></div>
     </div>
-    <nav class="tabs" id="tabs">
-      <a href="#painel">Painel</a>
-      <a href="#atualizar">Atualização semanal</a>
-      <a href="#notas">Notas fiscais</a>
-      <a href="#precos">Preços</a>
-      <a href="#itens">Itens</a>
-      <a href="#auditoria">Auditoria</a>
-      <a href="#usuarios">Usuários</a>
-      <span id="me" class="me"></span>
+    <nav class="tabs" id="tabs" aria-label="Menu principal">
+      <a href="#painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></a>
+      <a href="#atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>Atualização semanal</span></a>
+      <a href="#notas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-8"/><path d="M16 12h-8"/><path d="M13 16h-5"/></svg><span>Notas fiscais</span></a>
+      <a href="#precos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg><span>Preços</span></a>
+      <a href="#itens"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Itens</span></a>
+      <a href="#auditoria"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Auditoria</span></a>
+      <a href="#usuarios"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Usuários</span></a>
     </nav>
-  </div>
-</header>
+    <div id="me" class="me"></div>
+  </aside>
+  <div class="content">
 <main class="wrap" id="view">
   <div class="panel empty">Carregando o estoque…</div>
 </main>
 <div id="savebar-slot"></div>
+  </div>
 </div>
 <datalist id="dl-itens"></datalist>
 <datalist id="dl-forn"></datalist>
@@ -848,7 +876,7 @@ function searchRerender(t, sel){
 function renderSenhaPropria(){
   let box = $('#senha-propria');
   if (!S.minhaSenha) { box?.remove(); return; }
-  if (!box) { box = document.createElement('div'); box.id = 'senha-propria'; box.className = 'wrap'; $('#app header').after(box); }
+  if (!box) { box = document.createElement('div'); box.id = 'senha-propria'; box.className = 'wrap'; $('#view').before(box); }
   box.innerHTML = `<div class="panel row" style="margin-top:16px"><label class="f" style="min-width:200px">Nova senha<input id="sp-1" type="password" autocomplete="new-password"></label>
     <label class="f" style="min-width:200px">Repita a nova senha<input id="sp-2" type="password" autocomplete="new-password"></label>
     <button class="primary" data-act="senhaPropriaSalvar">Salvar nova senha</button><button data-act="senhaPropria">Cancelar</button></div>`;
@@ -878,8 +906,9 @@ function renderMe(){
   const el = $('#me'); if (!el) return;
   const p = perfilAtual(), u = meuCadastro();
   const on = p === 'admin' ? onlineAgora().length : 0;
-  el.innerHTML = `${p === 'admin' ? `<button type="button" class="online-badge" data-act="onlineToggle" aria-expanded="${!!S.onlineOpen}" aria-controls="online-pop" title="Ver quem está com o sistema aberto agora"><i></i>${on} online</button>` : ''}<span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span>
-    <button type="button" class="ghost sm" data-act="senhaPropria">Trocar senha</button><button type="button" class="ghost sm" data-act="sair">Sair</button>`;
+  el.innerHTML = `${p === 'admin' ? `<button type="button" class="online-badge" data-act="onlineToggle" aria-expanded="${!!S.onlineOpen}" aria-controls="online-pop" title="Ver quem está com o sistema aberto agora"><i></i>${on} online</button>` : ''}
+    <div class="me-who"><span class="av ini">${esc(iniciais(u?.nome || u?.usuario))}</span><span style="min-width:0"><span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span></span></div>
+    <div class="me-acts"><button type="button" class="side-btn" data-act="senhaPropria"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg><span>Trocar senha</span></button><button type="button" class="side-btn" data-act="sair"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Sair</span></button></div>`;
   el.querySelector('.who-n').textContent = u?.nome || u?.usuario || '';
 }
 function iniciais(nome){ return String(nome||'?').trim().split(/\s+/).slice(0,2).map(p => p[0]).join('').toUpperCase(); }
