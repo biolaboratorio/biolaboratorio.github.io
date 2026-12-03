@@ -162,22 +162,11 @@ details summary{cursor:pointer}
       <h1>Insumos São João</h1>
       <p class="muted">Controle semanal de reagentes, gasometria, material de coleta, testes rápidos e papelaria.</p>
     </div>
-    <div class="seg" role="tablist" style="align-self:flex-start">
-      <button type="button" id="tab-entrar" data-authtab="entrar" aria-pressed="true">Entrar</button>
-      <button type="button" id="tab-criar" data-authtab="criar" aria-pressed="false">Criar conta</button>
-    </div>
     <form id="form-entrar" class="stack" style="gap:12px" novalidate>
       <label class="f">Usuário<input id="li-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="f">Senha<input id="li-senha" type="password" autocomplete="current-password" required></label>
       <button class="primary" type="submit" id="li-btn">Entrar</button>
-    </form>
-    <form id="form-criar" class="stack" style="gap:12px" novalidate hidden>
-      <label class="f">Nome completo<input id="cc-nome" autocomplete="name" required></label>
-      <label class="f">Usuário<input id="cc-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: maria.silva" required></label>
-      <label class="f">Senha (mínimo 6 caracteres)<input id="cc-senha" type="password" autocomplete="new-password" required></label>
-      <label class="f">Repita a senha<input id="cc-senha2" type="password" autocomplete="new-password" required></label>
-      <button class="primary" type="submit" id="cc-btn">Criar conta</button>
-      <p class="muted" style="margin:0;font-size:12.5px">Depois de criar a conta, um administrador precisa liberar seu acesso e definir seu perfil.</p>
+      <p class="muted" style="margin:0;font-size:12.5px">Não tem acesso? Peça ao administrador do sistema para cadastrar você.</p>
     </form>
     <div id="auth-msg" role="alert" class="delta-neg"></div>
   </div>
@@ -773,6 +762,7 @@ document.addEventListener('click', e => {
     case 'usrEdit': S.usrEdit = id || null; S.usrConfirm = null; S.usrSenha = null; break;
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
+    case 'usrCriar': usrCriar(); return;
     case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
       usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
@@ -916,12 +906,52 @@ function vUsuarios(){
   }).join('');
 
   return `<div class="stack">${head}${pendHtml}
-    <div class="notice">Para cadastrar alguém, peça para a pessoa abrir o sistema e clicar em <b>Criar conta</b>. A conta aparece aqui em “Aguardando liberação” para você escolher o perfil.</div>
+    ${novoUsuarioHtml(selPerfil)}
     <section class="stack" style="gap:10px">
       <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores · ${cont('consulta')} consulta)</span></h3>
       <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Situação</th><th>Último lançamento</th><th></th></tr></thead>
         <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
     </section>${perfisCard}</div>`;
+}
+function novoUsuarioHtml(selPerfil){
+  const n = S.novoUsr || {};
+  return `<section class="panel stack" style="gap:12px"><h3>Cadastrar usuário</h3>
+    <div class="form">
+      <label class="f w2">Nome completo<input id="nu-nome" value="${esc(n.nome||'')}" autocomplete="off"></label>
+      <label class="f">Usuário (login)<input id="nu-usuario" value="${esc(n.usuario||'')}" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="ex.: maria.silva"></label>
+      <label class="f">Senha provisória (mín. 6)<input id="nu-senha" type="text" value="${esc(n.senha||'')}" autocomplete="off"></label>
+      <label class="f">Perfil${selPerfil('nu-perfil', n.perfil || 'operador')}</label>
+      <label class="f">Cargo / função<input id="nu-cargo" value="${esc(n.cargo||'')}" placeholder="Ex.: Técnico"></label>
+      <label class="f w2">Setor / turno<input id="nu-setor" value="${esc(n.setor||'')}" placeholder="Ex.: Hematologia · noturno"></label>
+    </div>
+    <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
+      <button class="primary" data-act="usrCriar" ${S.busy ? 'disabled' : ''}>Cadastrar usuário</button></div>
+  </section>`;
+}
+async function usrCriar(){
+  if (!pode('usuarios') || S.busy) return;
+  const g = id => ($(id)?.value || '').trim();
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor')};
+  S.novoUsr = n;
+  if (!n.nome) return toast('Informe o nome.');
+  if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
+  if (n.senha.length < 6) return toast('A senha provisória precisa ter pelo menos 6 caracteres.');
+  if (S.usuarios.some(u => u.usuario === n.usuario)) return toast('Esse usuário já existe.');
+  S.busy = true; render();
+  try {
+    // cliente separado, sem guardar sessão: cria a conta sem desconectar o administrador
+    const tmp = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'insumos-cadastro'}});
+    const {data, error} = await tmp.auth.signUp({email: emailDe(n.usuario), password: n.senha, options:{data:{usuario:n.usuario, nome:n.nome}}});
+    if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Esse usuário já existe.' : /signups? (are )?not allowed|disabled/i.test(error.message) ? 'O Supabase está com novos cadastros desligados. Ligue “Allow new users to sign up” em Authentication (veja o guia).' : error.message);
+    const id = data?.user?.id; if (!id) throw new Error('O Supabase não devolveu o novo usuário. Confira se “Confirm email” está desligado.');
+    try { await tmp.auth.signOut(); } catch(e) {}
+    const r = await sb.rpc('admin_atualizar_usuario', {p_id:id, p_nome:n.nome, p_cargo:n.cargo, p_setor:n.setor, p_perfil:n.perfil, p_ativo:true});
+    if (r.error) throw r.error;
+    toast(`${n.nome} cadastrado como ${perfilNome(n.perfil)}. Login: ${n.usuario}`);
+    S.novoUsr = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
 }
 async function usrUpdate(u, patch, msg){
   S.busy = true;
@@ -989,12 +1019,6 @@ function mostrar(tela){
 }
 function authMsg(t, ok){ const m = $('#auth-msg'); m.textContent = t || ''; m.className = ok ? 'muted' : 'delta-neg'; }
 const usuarioValido = u => /^[a-z0-9._-]{3,30}$/.test(u);
-document.addEventListener('click', e => {
-  const t = e.target.closest('[data-authtab]'); if (!t) return;
-  const criar = t.dataset.authtab === 'criar';
-  $('#tab-entrar').setAttribute('aria-pressed', !criar); $('#tab-criar').setAttribute('aria-pressed', criar);
-  $('#form-entrar').hidden = criar; $('#form-criar').hidden = !criar; authMsg('');
-});
 document.addEventListener('submit', async e => {
   if (e.target.id === 'form-entrar') {
     e.preventDefault();
@@ -1005,19 +1029,6 @@ document.addEventListener('submit', async e => {
     $('#li-btn').disabled = false;
     if (error) return authMsg(/Invalid login/i.test(error.message) ? 'Usuário ou senha incorretos.' : error.message);
     authMsg(''); $('#li-senha').value = ''; iniciarSessao();
-  } else if (e.target.id === 'form-criar') {
-    e.preventDefault();
-    const nome = $('#cc-nome').value.trim(), u = $('#cc-usuario').value.trim().toLowerCase(), s = $('#cc-senha').value, s2 = $('#cc-senha2').value;
-    if (!nome) return authMsg('Informe seu nome.');
-    if (!usuarioValido(u)) return authMsg('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
-    if (s.length < 6) return authMsg('A senha precisa ter pelo menos 6 caracteres.');
-    if (s !== s2) return authMsg('As senhas não conferem.');
-    $('#cc-btn').disabled = true; authMsg('Criando conta…', true);
-    const {data, error} = await sb.auth.signUp({email: emailDe(u), password: s, options:{data:{usuario:u, nome}}});
-    $('#cc-btn').disabled = false;
-    if (error) return authMsg(/registered|exists/i.test(error.message) ? 'Esse usuário já existe. Escolha outro.' : error.message);
-    if (!data.session) return authMsg('Conta criada, mas o Supabase pediu confirmação por e-mail. Peça ao administrador para desligar “Confirm email” (veja o guia de instalação).');
-    iniciarSessao();
   }
 });
 async function iniciarSessao(){
@@ -1035,7 +1046,7 @@ async function iniciarSessao(){
 }
 async function sair(){
   await sb.auth.signOut(); S.uid = null; S.ready = false; S.upd = null; S.nf = null; S.minhaSenha = false; renderSenhaPropria();
-  $('#tab-entrar').click(); ['#cc-nome','#cc-usuario','#cc-senha','#cc-senha2','#li-senha'].forEach(x => $(x).value = ''); mostrar('auth');
+  $('#li-senha').value = ''; authMsg(''); mostrar('auth');
 }
 
 async function boot(){
