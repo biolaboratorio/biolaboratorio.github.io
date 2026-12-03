@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Insumos São João</title>
+<title>Biolaboratório - Controle de Insumos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="config.js"></script>
@@ -61,6 +61,7 @@ h3{font-family:var(--f-display);font-weight:600;font-size:15px;margin:0}
 .stack{display:flex;flex-direction:column;gap:20px}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .spread{justify-content:space-between}
+td .row{flex-wrap:nowrap;white-space:nowrap}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
 .grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
 @media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
@@ -147,6 +148,7 @@ details summary{cursor:pointer}
 .shell{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px;padding:20px 12px calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 .side-brand{display:flex;flex-direction:column;gap:6px;padding-inline:8px}
+.h1-sub{display:block;font-family:var(--f-body);font-weight:500;font-size:.62em;letter-spacing:0;color:var(--muted);margin-top:3px}
 .side-brand h1{font-family:var(--f-display);font-weight:800;font-size:18px;letter-spacing:-.01em;margin:0;line-height:1.15}
 .side-brand .sub{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .side-brand .sub .ghost{padding:2px 4px}
@@ -198,7 +200,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   <div class="authcard">
     <div class="authbrand">
       <div class="caps" aria-hidden="true"><i style="background:var(--c-reagentes)"></i><i style="background:var(--c-gasometria)"></i><i style="background:var(--c-coleta)"></i><i style="background:var(--c-testes)"></i><i style="background:var(--c-papelaria)"></i></div>
-      <h1>Insumos São João</h1>
+      <h1>Biolaboratório<span class="h1-sub">Controle de Insumos</span></h1>
       <p class="muted">Controle semanal de reagentes, gasometria, material de coleta, testes rápidos e papelaria.</p>
     </div>
     <form id="form-entrar" class="stack" style="gap:12px" novalidate>
@@ -223,7 +225,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   <aside class="side">
     <div class="side-brand">
       <div class="caps" aria-hidden="true"><i style="background:var(--c-reagentes)"></i><i style="background:var(--c-gasometria)"></i><i style="background:var(--c-coleta)"></i><i style="background:var(--c-testes)"></i><i style="background:var(--c-papelaria)"></i></div>
-      <h1>Insumos São João</h1>
+      <h1>Biolaboratório<span class="h1-sub">Controle de Insumos</span></h1>
       <span class="sub" id="sync">Conectando…</span>
     </div>
     <nav class="tabs" id="tabs" aria-label="Menu principal">

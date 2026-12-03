@@ -1,4 +1,4 @@
-# Insumos São João
+# Biolaboratório - Controle de Insumos
 
 Controle semanal de insumos do laboratório (reagentes, gasometria, material de coleta, testes rápidos e papelaria), com login por usuário e senha.
 

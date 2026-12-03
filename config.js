@@ -1,4 +1,4 @@
-// Configuração do Insumos São João.
+// Configuração do Biolaboratório - Controle de Insumos.
 // Cole aqui os dados do seu projeto Supabase (Project Settings > API).
 window.INSUMOS_CONFIG = {
   supabaseUrl: 'https://nqazbvdlnnrlfhzhvepy.supabase.co',        // ex.: https://abcdefgh.supabase.co
