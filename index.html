@@ -151,6 +151,11 @@ details summary{cursor:pointer}
 .authcard .primary{padding:10px 14px}
 .av.ini{display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft)}
 .me .who-n{color:var(--ink);font-weight:500}
+.tabs a.online-badge,.online-badge{display:inline-flex;border-bottom:0;align-items:center;gap:6px;color:var(--ok);font-weight:600;text-decoration:none;padding:3px 9px;border-radius:999px;background:var(--ok-soft);font-size:12px;line-height:1.3}
+.online-badge i,.dot-on{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot-off{width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block}
+.filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){nav.tabs .me{display:none}}
 </style>
 </head>
@@ -194,6 +199,7 @@ details summary{cursor:pointer}
       <a href="#notas">Notas fiscais</a>
       <a href="#precos">Preços</a>
       <a href="#itens">Itens</a>
+      <a href="#auditoria">Auditoria</a>
       <a href="#usuarios">Usuários</a>
       <span id="me" class="me"></span>
     </nav>
@@ -216,14 +222,14 @@ const CATS = [
   {id:'papelaria', nome:'Papelaria'},
 ];
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
-const ROUTES = ['painel','atualizar','notas','precos','itens','usuarios'];
+const ROUTES = ['painel','atualizar','notas','precos','itens','auditoria','usuarios'];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Faz tudo: lança, cadastra e exclui notas, mantém o cadastro de itens e gerencia usuários.'},
   operador: {nome:'Operador',      desc:'Lança a atualização semanal e consulta painel e itens. Não vê notas fiscais, preços nem valores, e não altera o cadastro de itens.'},
   consulta: {nome:'Consulta',      desc:'Somente visualiza painel, notas fiscais, preços e itens.'},
 };
 const PERMS = {
-  admin:    {lancar:1, notas:1, excluirNota:1, itens:1, usuarios:1},
+  admin:    {lancar:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1},
   operador: {lancar:1},
   consulta: {},
 };
@@ -235,9 +241,10 @@ const ACOES = [
   ['excluirNota', 'Excluir notas fiscais'],
   ['itens', 'Cadastrar, editar e remover itens'],
   ['usuarios', 'Cadastrar usuários e definir perfis'],
+  ['auditoria', 'Ver auditoria, acessos e quem está online'],
 ];
 const S = {
-  uid:null, names:{}, usuarios:[], usrEdit:null, usrConfirm:null, usrSenha:null,
+  uid:null, names:{}, usuarios:[], usrEdit:null, usrConfirm:null, usrSenha:null, presenca:[], aud:null,
   cats:{}, notas:[], forns:[], atual:[], ready:false,
   painelCat:'todas',
   upd:null, nf:null, nfOpen:null, nfConfirm:null, nfFiltro:{forn:'', mes:'', q:''},
@@ -309,7 +316,10 @@ function notaTotal(n){
 // ---------- routing & render ----------
 function route(){ const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'painel'; }
 // Operador não acessa notas fiscais, preços nem valores em R$
-function podeVer(area){ return !(['notas','precos','financeiro'].includes(area) && perfilAtual() === 'operador'); }
+function podeVer(area){
+  if (area === 'auditoria') return perfilAtual() === 'admin';
+  return !(['notas','precos','financeiro'].includes(area) && perfilAtual() === 'operador');
+}
 let pending = false;
 function render(){
   const ae = document.activeElement;
@@ -319,7 +329,7 @@ function render(){
   if (!S.ready) return;
   document.querySelectorAll('#tabs a').forEach(a => { a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'); a.hidden = !podeVer(a.getAttribute('href').slice(1)); });
   const v = $('#view');
-  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, usuarios:vUsuarios};
+  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, auditoria:vAuditoria, usuarios:vUsuarios};
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
@@ -328,7 +338,7 @@ function render(){
   resolveNames();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending) render(); }, 0));
-window.addEventListener('hashchange', () => { window.scrollTo(0,0); render(); });
+window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() === 'auditoria') audCarregar(); render(); heartbeat(); });
 
 function fillDatalists(){
   $('#dl-itens').innerHTML = allItems().map(i => `<option value="${esc(i.nome + ' — ' + CATNAME[i.cat])}"></option>`).join('');
@@ -400,8 +410,6 @@ function vPainel(){
       <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Fornecedor</th>${fin ? '<th class="n">Último preço</th>' : ''}<th>Situação</th></tr></thead>
       <tbody>${attn.length ? attn.map(i => `<tr><td>${esc(i.nome)}</td><td><span class="row" style="gap:6px">${capDot(i.cat)}${esc(CATNAME[i.cat])}</span></td><td class="n">${fmtN(i.saldo)} <span class="muted">${esc(i.unidade||'')}</span></td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">—</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${esc(i.fornecedor||'—')}</td>${fin ? `<td class="n">${fmtR(i.ultimoPreco)}</td>` : ''}<td>${pill(i.st)}</td></tr>`).join('') : `<tr><td colspan="8" class="empty">Nada pendente nesta categoria.</td></tr>`}</tbody></table></div>
     </section>
-    <section class="panel"><div class="row spread" style="margin-bottom:6px"><h3>Últimos lançamentos</h3><a href="#atualizar">Ver histórico completo</a></div>
-      ${hist ? `<ul class="hist">${hist}</ul>` : `<div class="empty">Nenhuma atualização registrada no sistema ainda. A primeira contagem semanal aparece aqui.</div>`}</section>
   </div>`;
 }
 const MODO = {consumo:'Consumo semanal', contagem:'Contagem física', ajuste:'Ajuste de saldo', nf:'Entrada por NF', estorno:'Estorno de NF'};
@@ -763,6 +771,9 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'audAba': audDraft().aba = b.dataset.aba; break;
+    case 'audOpen': { const a = audDraft(); a.open = a.open === id ? null : id; break; }
+    case 'audCsv': audCsv(); return;
     case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
       usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
@@ -797,6 +808,11 @@ document.addEventListener('input', e => {
     S.nfFiltro[t.dataset.nff] = t.value; if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#nf-f-q');
   } else if (t.dataset.preco) { S.precoQ = t.value; searchRerender(t, '#preco-q'); }
   else if (t.dataset.itens) { S.itensQ = t.value; searchRerender(t, '#itens-q'); }
+  else if (t.dataset.aud) {
+    const a = audDraft(), k = t.dataset.aud; a[k] = t.value;
+    if (k === 'de' || k === 'ate') { if (a.de && a.ate) { t.blur(); audCarregar(); } }
+    else if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#aud-q');
+  }
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -846,7 +862,8 @@ const perfilNome = p => PERFIS[p]?.nome || (p === 'inativo' ? 'Desativado' : p =
 function renderMe(){
   const el = $('#me'); if (!el) return;
   const p = perfilAtual(), u = meuCadastro();
-  el.innerHTML = `<span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span>
+  const on = p === 'admin' ? onlineAgora().length : 0;
+  el.innerHTML = `${p === 'admin' ? `<a href="#usuarios" class="online-badge" title="Pessoas com o sistema aberto agora"><i></i>${on} online</a>` : ''}<span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span>
     <button type="button" class="ghost sm" data-act="senhaPropria">Trocar senha</button><button type="button" class="ghost sm" data-act="sair">Sair</button>`;
   el.querySelector('.who-n').textContent = u?.nome || u?.usuario || '';
 }
@@ -891,26 +908,27 @@ function vUsuarios(){
     return `<tr><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
       <td><b>${esc(perfilNome(u.perfil))}</b></td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
+      <td>${ultimoAcesso(u._id)}</td>
       <td>${ultimaAtividade(u._id)}</td>
       <td style="white-space:nowrap">${conf ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Apagar usuário</button> <button class="sm" data-act="usrConfirm" data-id="">Manter</button>` :
         `<button class="ghost sm" data-act="usrEdit" data-id="${esc(u._id)}">Editar</button><button class="ghost sm" data-act="usrSenha" data-id="${esc(u._id)}">Redefinir senha</button>${isMe ? '' : `<button class="ghost sm" data-act="usrAtivo" data-id="${esc(u._id)}">${u.ativo === false ? 'Reativar' : 'Desativar'}</button><button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Apagar</button>`}`}</td></tr>
-      ${ed ? `<tr class="detail"><td colspan="5"><div class="form">
+      ${ed ? `<tr class="detail"><td colspan="6"><div class="form">
         <label class="f w2">Nome<input id="ue-nome" value="${esc(u.nome||'')}"></label>
         <label class="f">Perfil${isMe ? `<select id="ue-perfil" disabled><option value="admin">Administrador</option></select>` : selPerfil('ue-perfil', u.perfil)}</label>
         <label class="f">Cargo / função<input id="ue-cargo" value="${esc(u.cargo||'')}" placeholder="Ex.: Técnico de laboratório"></label>
         <label class="f w2">Setor / turno<input id="ue-setor" value="${esc(u.setor||'')}" placeholder="Ex.: Bioquímica · diurno"></label>
       </div><div class="row" style="margin-top:12px"><button class="primary" data-act="usrSaveEdit" data-id="${esc(u._id)}">Salvar</button><button data-act="usrEdit" data-id="">Cancelar</button></div></td></tr>` : ''}
-      ${sen ? `<tr class="detail"><td colspan="5"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
+      ${sen ? `<tr class="detail"><td colspan="6"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
         <button class="primary" data-act="usrSenhaSalvar" data-id="${esc(u._id)}">Definir senha</button><button data-act="usrSenha" data-id="">Cancelar</button>
         <span class="muted" style="font-size:12.5px">Passe a senha à pessoa e peça para ela trocar em “Trocar senha” depois de entrar.</span></div></td></tr>` : ''}`;
   }).join('');
 
-  return `<div class="stack">${head}${pendHtml}
+  return `<div class="stack">${head}${onlineHtml()}${pendHtml}
     ${novoUsuarioHtml(selPerfil)}
     <section class="stack" style="gap:10px">
       <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores · ${cont('consulta')} consulta)</span></h3>
-      <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Situação</th><th>Último lançamento</th><th></th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
     </section>${perfisCard}</div>`;
 }
 function novoUsuarioHtml(selPerfil){
@@ -966,6 +984,123 @@ async function usrUpdate(u, patch, msg){
 }
 const usrById = id => S.usuarios.find(u => u._id === id);
 
+// ---------- QUEM ESTÁ ONLINE ----------
+const TELAS = {painel:'Painel', atualizar:'Atualização semanal', notas:'Notas fiscais', precos:'Preços', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
+const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
+let ultimoSinal = 0;
+async function heartbeat(forcar){
+  if (!sb || !S.uid) return;
+  const agora = Date.now(); if (!forcar && agora - ultimoSinal < 10000) return;
+  ultimoSinal = agora;
+  try { await sb.rpc('marcar_presenca', {p_tela: route()}); } catch(e) {}
+}
+async function carregarPresenca(){
+  const r = await sb.from('presenca').select('*');
+  if (!r.error) S.presenca = r.data || [];
+}
+function estaOnline(pr){ return pr && !(pr.saiu_em && new Date(pr.saiu_em) >= new Date(pr.visto_em)) && Date.now() - new Date(pr.visto_em).getTime() < ONLINE_MS; }
+function onlineAgora(){ return (S.presenca || []).filter(estaOnline); }
+function duracao(ms){ const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')} min`; }
+function ultimoAcesso(id){
+  const pr = (S.presenca || []).find(x => x.usuario_id === id);
+  if (!pr) return '<span class="muted">Nunca acessou</span>';
+  if (estaOnline(pr)) return '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>';
+  return `${fmtD(dataLocal(pr.visto_em))} às ${fmtH(pr.visto_em)}`;
+}
+function onlineHtml(){
+  const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
+  return `<section class="panel stack" style="gap:10px"><div class="row spread"><h3><span class="row" style="gap:8px"><span class="dot-on"></span>Online agora <span class="muted" style="font-weight:400">(${on.length})</span></span></h3>
+    <span class="muted" style="font-size:12.5px">Atualiza a cada 30 segundos</span></div>
+    ${on.length ? `<div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Tela aberta</th><th>Entrou às</th><th>Tempo no sistema</th></tr></thead><tbody>
+      ${on.map(pr => { const u = usrById(pr.usuario_id); return `<tr><td>${pessoa(pr.usuario_id)}</td><td>${esc(perfilNome(u?.perfil))}</td><td>${esc(TELAS[pr.tela] || pr.tela || '—')}</td><td>${fmtH(pr.entrou_em)}</td><td>${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</td></tr>`; }).join('')}
+    </tbody></table></div>` : `<div class="muted">Ninguém além de você com o sistema aberto.</div>`}</section>`;
+}
+
+// ---------- AUDITORIA ----------
+function dataLocal(d){ const t = new Date(d); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0,10); }
+function audDraft(){
+  if (!S.aud) { const ini = new Date(); ini.setDate(ini.getDate() - 30);
+    S.aud = {aba:'lanc', de:dataLocal(ini), ate:today(), tipo:'', cat:'', usr:'', q:'', rows:[], acessos:[], loading:false, carregado:false, open:null}; }
+  return S.aud;
+}
+async function audCarregar(){
+  if (!podeVer('auditoria') || !sb) return;
+  const a = audDraft(); a.loading = true; render();
+  const ini = new Date(a.de + 'T00:00:00').toISOString(), fim = new Date(new Date(a.ate + 'T00:00:00').getTime() + 86400000).toISOString();
+  try {
+    const [l, ac] = await Promise.all([
+      sb.from('atualizacoes').select('*').gte('criado_em', ini).lt('criado_em', fim).order('criado_em', {ascending:false}).limit(3000),
+      sb.from('acessos').select('*').gte('entrou_em', ini).lt('entrou_em', fim).order('entrou_em', {ascending:false}).limit(3000),
+    ]);
+    if (l.error) throw l.error;
+    a.rows = (l.data || []).map(x => ({_id:String(x.id), data:x.data, categoria:x.categoria, modo:x.modo, nf:x.nf, autor:x.autor || (x.autor_nome ? 'legado:' + x.autor_nome : null), autorNome:x.autor_nome, criadoEm:x.criado_em, linhas:x.linhas || []}));
+    a.acessos = ac.error ? [] : (ac.data || []);
+    a.carregado = true;
+  } catch(e) { dbErr(e); }
+  a.loading = false; render();
+}
+function audFiltrados(){
+  const a = audDraft(); const q = norm(a.q);
+  return a.rows.filter(r => (!a.tipo || r.modo === a.tipo) && (!a.cat || r.categoria === a.cat) && (!a.usr || r.autor === a.usr) &&
+    (!q || (r.linhas || []).some(l => norm(l.nome).includes(q)) || norm(r.nf).includes(q)));
+}
+const autorNome = id => (id && (S.names[id] || (String(id).startsWith('legado:') ? String(id).slice(7) : ''))) || '—';
+function vAuditoria(){
+  const a = audDraft();
+  if (!a.carregado && !a.loading) setTimeout(audCarregar, 0);
+  const sel = (id, campo, opts) => `<select id="${id}" data-aud="${campo}">${opts.map(([v,l]) => `<option value="${esc(v)}" ${a[campo]===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const autores = [...new Set(a.rows.map(r => r.autor).filter(Boolean))].map(id => [id, autorNome(id)]).sort((x,y) => x[1].localeCompare(y[1]));
+  const lista = audFiltrados();
+  const nItens = lista.reduce((s, r) => s + (r.linhas || []).length, 0);
+  const porUsr = {}; lista.forEach(r => { const n = autorNome(r.autor); porUsr[n] = (porUsr[n] || 0) + 1; });
+  const tabs = `<div class="seg" role="group" aria-label="Tipo de registro"><button data-act="audAba" data-aba="lanc" aria-pressed="${a.aba==='lanc'}">Lançamentos</button><button data-act="audAba" data-aba="acessos" aria-pressed="${a.aba==='acessos'}">Acessos ao sistema</button></div>`;
+  const filtros = `<div class="panel filters">
+    <label class="f">De<input type="date" id="aud-de" data-aud="de" value="${esc(a.de)}"></label>
+    <label class="f">Até<input type="date" id="aud-ate" data-aud="ate" value="${esc(a.ate)}"></label>
+    ${a.aba === 'lanc' ? `<label class="f">Tipo${sel('aud-tipo','tipo',[['','Todos'], ...Object.entries(MODO)])}</label>
+    <label class="f">Categoria${sel('aud-cat','cat',[['','Todas'], ...CATS.map(c => [c.id, c.nome])])}</label>
+    <label class="f">Usuário${sel('aud-usr','usr',[['','Todos'], ...autores])}</label>
+    <label class="f">Item ou NF<input type="search" id="aud-q" data-aud="q" value="${esc(a.q)}" placeholder="Ex.: albumina"></label>` : ''}
+  </div>`;
+  let corpo;
+  if (a.loading && !a.carregado) corpo = `<div class="panel empty">Carregando registros…</div>`;
+  else if (a.aba === 'lanc') {
+    corpo = `<div class="row spread"><div class="muted">${lista.length} lançamento${lista.length===1?'':'s'} · ${nItens} movimentações de item${Object.keys(porUsr).length ? ' · ' + Object.entries(porUsr).sort((x,y)=>y[1]-x[1]).map(([n,c]) => `${esc(n)}: ${c}`).join(' · ') : ''}</div>
+      <button class="sm" data-act="audCsv" ${lista.length ? '' : 'disabled'}>Exportar CSV</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Registrado em</th><th>Data de referência</th><th>Tipo</th><th>Categoria</th><th>NF</th><th>Usuário</th><th class="n">Itens</th><th></th></tr></thead><tbody>
+      ${lista.map(r => `<tr><td class="num">${fmtD(dataLocal(r.criadoEm))} ${fmtH(r.criadoEm)}</td><td>${fmtD(r.data)}</td><td><span class="pill ${r.modo==='estorno'||r.modo==='ajuste'?'warn':r.modo==='nf'?'ok':'neu'}">${esc(MODO[r.modo]||r.modo)}</span></td>
+        <td>${r.categoria ? `<span class="row" style="gap:6px">${capDot(r.categoria)}${esc(CATNAME[r.categoria]||r.categoria)}</span>` : '—'}</td><td class="num">${esc(r.nf||'—')}</td><td>${esc(autorNome(r.autor))}</td><td class="n">${(r.linhas||[]).length}</td>
+        <td><button class="ghost sm" data-act="audOpen" data-id="${esc(r._id)}">${a.open===r._id?'Ocultar':'Detalhes'}</button></td></tr>
+        ${a.open === r._id ? `<tr class="detail"><td colspan="8"><div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Antes</th><th class="n">Entrada</th><th class="n">Consumo</th><th class="n">Depois</th></tr></thead><tbody>
+          ${(r.linhas||[]).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.antes)}</td><td class="n">${l.entrada?fmtN(l.entrada):'—'}</td><td class="n">${l.consumo!=null?fmtN(l.consumo):'—'}</td><td class="n"><b>${fmtN(l.depois)}</b></td></tr>`).join('')}
+        </tbody></table></div></td></tr>` : ''}`).join('') || `<tr><td colspan="8" class="empty">Nenhum lançamento no período e filtros escolhidos.</td></tr>`}
+      </tbody></table></div>`;
+  } else {
+    const ac = a.acessos;
+    corpo = `<div class="muted">${ac.length} acesso${ac.length===1?'':'s'} no período</div>
+      <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Entrou</th><th>Última atividade</th><th>Saída</th><th>Duração</th></tr></thead><tbody>
+      ${ac.map(x => { const pr = (S.presenca||[]).find(p => p.acesso_id === x.id); const on = pr && estaOnline(pr);
+        const fim = x.saiu_em || x.ultimo_sinal;
+        return `<tr><td>${pessoa(x.usuario_id)}</td><td class="num">${fmtD(dataLocal(x.entrou_em))} ${fmtH(x.entrou_em)}</td><td class="num">${fmtH(x.ultimo_sinal)}</td>
+          <td>${on ? '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>' : x.saiu_em ? 'Saiu às ' + fmtH(x.saiu_em) : '<span class="muted">Fechou sem sair</span>'}</td>
+          <td>${duracao(new Date(on ? Date.now() : fim).getTime() - new Date(x.entrou_em).getTime())}</td></tr>`; }).join('') || `<tr><td colspan="5" class="empty">Nenhum acesso registrado no período.</td></tr>`}
+      </tbody></table></div>`;
+  }
+  return `<div class="stack">
+    <div class="row spread"><div><div class="eyebrow">Somente administrador</div><h2>Auditoria</h2>
+      <p class="muted" style="margin:6px 0 0;max-width:72ch">Tudo que mudou o estoque, com quem fez, quando registrou e os saldos antes e depois. Os registros não podem ser editados nem apagados pelo sistema.</p></div>${tabs}</div>
+    ${filtros}${corpo}</div>`;
+}
+function audCsv(){
+  const linhas = [['Registrado em','Data de referência','Tipo','Categoria','NF','Usuário','Item','Antes','Entrada','Consumo','Depois']];
+  for (const r of audFiltrados()) for (const l of r.linhas || [])
+    linhas.push([`${fmtD(dataLocal(r.criadoEm))} ${fmtH(r.criadoEm)}`, fmtD(r.data), MODO[r.modo]||r.modo, CATNAME[r.categoria]||r.categoria||'', r.nf||'', autorNome(r.autor), l.nome, l.antes ?? '', l.entrada ?? '', l.consumo ?? '', l.depois ?? '']);
+  const csv = '﻿' + linhas.map(r => r.map(v => { const t = String(v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g,'""') + '"' : t; }).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  const el = document.createElement('a'); el.href = url; el.download = `auditoria-${S.aud.de}-a-${S.aud.ate}.csv`; document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 function dbErr(e){
   const m = e?.message || '';
   const msg = /JWT|jwt|session/i.test(m) ? 'Sua sessão expirou. Entre de novo.' :
@@ -1007,6 +1142,7 @@ async function carregar(){
     return {_id:String(a.id), data:a.data, categoria:a.categoria, modo:a.modo, nf:a.nf, autor, criadoEm:a.criado_em, linhas:a.linhas||[]};
   });
   buildConsumo();
+  if (perfilAtual() === 'admin') await carregarPresenca();
   S.ready = true;
   setSync('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}));
 }
@@ -1041,10 +1177,13 @@ async function iniciarSessao(){
     mostrar('pendente'); return;
   }
   mostrar('app');
+  heartbeat(true);
   try { await carregar(); } catch(e) { dbErr(e); }
+  if (route() === 'auditoria') audCarregar();
   render();
 }
 async function sair(){
+  try { await sb.rpc('sair_presenca'); } catch(e) {}
   await sb.auth.signOut(); S.uid = null; S.ready = false; S.upd = null; S.nf = null; S.minhaSenha = false; renderSenhaPropria();
   $('#li-senha').value = ''; authMsg(''); mostrar('auth');
 }
@@ -1058,6 +1197,12 @@ async function boot(){
   await iniciarSessao();
   // atualiza sozinho a cada minuto enquanto a página estiver aberta
   setInterval(async () => { if (document.hidden || !S.ready || S.busy) return; try { await carregar(); render(); } catch(e) {} }, 60000);
+  // sinal de presença a cada 30 s; o administrador também atualiza a lista de quem está online
+  setInterval(async () => {
+    if (!S.ready || !S.uid) return;
+    heartbeat(true);
+    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); if (route() === 'usuarios') render(); }
+  }, 30000);
 }
 render();
 boot();
