@@ -180,25 +180,146 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
 #unidade-login .unidade-sel{padding:0}
 #unidade-login .unidade-sel span{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+/* ================= CELULAR / TABLET (até 860px) =================
+   Barra superior fixa, abas fixas embaixo e tabelas em formato de cartões.
+   Nada aqui afeta a versão de computador. */
+.bottomnav,.sheet,.sheet-bg{display:none}
 @media (max-width:860px){
-  :root{--side-w:0px}
+  :root{--side-w:0px;--bn-h:64px}
+  html,body{overflow-x:hidden}
+  body{font-size:15px;-webkit-text-size-adjust:100%}
   .shell{grid-template-columns:minmax(0,1fr)}
-  .side{position:sticky;top:0;z-index:5;height:auto;overflow:visible;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line)}
-  .side-brand{flex:1;padding:0;min-width:0}
-  .side-brand .caps{display:none}
-  .side .logo{width:34px;height:34px}
+  .wrap{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+  /* barra superior */
+  .side{position:sticky;top:0;z-index:15;height:auto;overflow:visible;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 10px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+  .side-brand{padding:0;min-width:0;gap:2px}
+  .side .logo{width:36px;height:36px}
   .side-brand h1{font-size:16px}
-  .me{margin:0;border:0;padding:0;flex-direction:row;align-items:center;gap:6px}
-  .me-who{display:none}
-  .me-acts{flex-direction:row}
-  .side-btn span{display:none}
-  #unidade-side{order:2;flex-basis:100%}
-  #unidade-side .unidade-sel{flex-direction:row;align-items:center;gap:8px;padding:0}
-  #unidade-side .unidade-sel select{flex:1}
-  nav.tabs{order:3;flex-basis:100%;flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:2px;margin-inline:-6px}
-  nav.tabs::-webkit-scrollbar{display:none}
-  nav.tabs a{flex-direction:column;gap:3px;padding:6px 10px;font-size:11px}
-  .online-pop{left:auto;right:16px;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 120px)}
+  .side-brand .h1-sub{font-size:11.5px;margin-top:1px}
+  .side-brand .sub{font-size:11.5px;margin-top:2px}
+  .brand-row{gap:10px}
+  .me{margin:0;border:0;padding:0;flex-direction:row;align-items:center;gap:6px;justify-self:end;grid-column:2;grid-row:1}
+  .me-who,.me-acts{display:none}
+  .online-badge{min-height:38px;padding:4px 12px}
+  #unidade-side{grid-column:1/-1}
+  #unidade-side .unidade-sel{flex-direction:row;align-items:center;gap:10px;padding:0}
+  #unidade-side .unidade-sel span{flex:none}
+  #unidade-side .unidade-sel select{flex:1;min-width:0}
+  nav.tabs{display:none}
+  /* conteúdo */
+  main{padding-block:16px calc(var(--bn-h) + 96px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:21px}
+  .stack{gap:16px}
+  .panel{padding:14px;border-radius:12px}
+  .row.spread{align-items:stretch}
+  .row.spread > *{min-width:0}
+  #view .row > select,#view .row > input[type="search"]{flex:1 1 140px;min-width:0}
+  #view .panel.row > *, #view .panel.row label.f{flex:1 1 100%;max-width:none!important}
+  p,li,td,span,b,small,label{overflow-wrap:anywhere}
+  /* campos e botões confortáveis para o dedo; 16px evita o zoom automático do iPhone */
+  input,select,textarea{font-size:16px;min-height:44px;padding:9px 12px;width:100%}
+  input[type="checkbox"]{min-height:0;width:20px;height:20px}
+  input.qty{width:112px;min-height:42px}
+  button,.btn{min-height:44px;padding:9px 16px}
+  button.sm{min-height:38px;padding:7px 12px}
+  button.ghost{min-height:38px;padding:7px 10px}
+  .chip{min-height:38px;padding:7px 14px;font-size:14px}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1;min-height:42px}
+  .form{grid-template-columns:minmax(0,1fr)}
+  .form .w2{grid-column:auto}
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .unidades-check{gap:12px 18px}
+  .chk{min-height:32px}
+  /* indicadores */
+  .kpis{gap:10px}
+  .kpis-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .kpis-3 .kpi{padding:12px 10px}
+  .kpis-3 .kpi b{font-size:24px}
+  .kpis-3 .kpi small{font-size:11px;line-height:1.3}
+  .kpis-3 .eyebrow{font-size:10px;letter-spacing:.05em}
+  .side-brand{grid-column:1;grid-row:1}
+  .grid2{grid-template-columns:minmax(0,1fr)!important}
+  .kpi b{font-size:22px}
+  .catrow{grid-template-columns:minmax(0,1fr)}
+  .catrow > .row{justify-content:flex-start!important}
+  .hbar{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense;gap:4px 10px}
+  .hbar > span:not(.num){grid-column:1;font-weight:500}
+  .hbar > .num{grid-column:2;text-align:right}
+  .hbar .t{grid-column:1/-1;margin-bottom:8px}
+  .legend{gap:10px}
+  /* tabelas viram cartões */
+  .tablewrap{overflow:visible;border:0;background:transparent;border-radius:0}
+  .tablewrap > table,.tablewrap > table > tbody,.tablewrap > table > tfoot{display:block;width:100%}
+  .tablewrap > table > thead{display:none}
+  .tablewrap > table > tbody > tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .tablewrap > table > tfoot > tr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;background:var(--sunk)}
+  .tablewrap > table > tbody > tr > td{display:block;padding:0;border:0;text-align:left;min-width:0;background:transparent!important;font-size:14px}
+  .tablewrap > table > tfoot > tr > td{display:block;border:0;padding:0;background:transparent!important}
+  .tablewrap > table > tfoot > tr > td:empty{display:none}
+  .tablewrap > table > tbody > tr > td::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-family:var(--f-body)}
+  .tablewrap > table > tbody > tr > td.n{font-size:14.5px}
+  .tablewrap > table > tbody > tr > td.cell-title{grid-column:1/-1;display:block;font-weight:600;font-size:15px;line-height:1.35}
+  .tablewrap > table > tbody > tr > td.cell-title::before,.tablewrap > table > tbody > tr > td.cell-acts::before,.tablewrap > table > tbody > tr > td[colspan]::before{display:none}
+  .tablewrap > table > tbody > tr > td.cell-acts{grid-column:1/-1;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px 8px;border-top:1px solid var(--line);padding-top:8px}
+  .tablewrap > table > tbody > tr > td.cell-empty,.tablewrap > table > tbody > tr > td.cell-dash{display:none}
+  .tablewrap > table > tbody > tr > td[colspan]{grid-column:1/-1;display:block}
+  .tablewrap > table > tbody > tr > td.empty{text-align:center}
+  .tablewrap > table > tbody > tr > td.cell-title .muted{font-weight:400}
+  .tablewrap > table > tbody > tr > td input:not([type="checkbox"]),.tablewrap > table > tbody > tr > td select{width:100%}
+  .upd-table > tbody > tr{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .upd-table > tbody > tr > td[data-cell="novo"]{grid-column:1/-1;display:flex;flex-direction:row;align-items:baseline;gap:8px}
+  .upd-table > tbody > tr > td[data-cell="novo"]::before{margin:0}
+  .upd-table input.qty{text-align:center}
+  .tablewrap > table > tbody > tr.detail{display:block;background:var(--sunk);border-style:dashed;margin-top:-4px}
+  .tablewrap > table > tbody > tr.click{cursor:pointer}
+  .tablewrap .tablewrap > table > tbody > tr{background:var(--surface);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .side-brand .sub .ghost{min-height:36px}
+  .lines td.cell-title{min-width:0!important;width:auto!important}
+  .lines td.cell-title input{width:100%!important}
+  .lines > tfoot > tr > td:first-child{flex:1 1 100%}
+  .lines > tfoot > tr > td:first-child button{width:100%}
+  .hide-m{display:none}
+  .eyebrow{overflow-wrap:normal}
+  .who{min-width:0}
+  .who > span > span:first-child{white-space:normal}
+  /* barra de salvar e avisos acima das abas */
+  .savebar{left:0;bottom:calc(var(--bn-h) + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.06);padding-bottom:0}
+  .savebar .wrap{padding-block:10px;gap:8px}
+  .savebar .wrap > span{flex:1 1 100%;font-size:13px}
+  .savebar .wrap > .row{flex:1 1 100%}
+  .savebar .wrap > .row > button{flex:1}
+  .toast{bottom:calc(var(--bn-h) + 84px + env(safe-area-inset-bottom,0px))}
+  #senha-propria .panel{flex-direction:column;align-items:stretch}
+  /* abas fixas embaixo, como em aplicativo */
+  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+    padding:4px max(6px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(6px,env(safe-area-inset-left,0px));box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+  .bottomnav a,.bottomnav button{flex:1 1 0;min-width:0;min-height:var(--bn-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    color:var(--muted);text-decoration:none;font:inherit;font-size:11px;font-weight:600;background:none;border:0;border-radius:12px;padding:6px 2px}
+  .bottomnav .ic{width:22px;height:22px}
+  .bottomnav span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bottomnav [aria-current="page"]{color:var(--accent)}
+  .bottomnav [aria-current="page"] .ic{background:var(--accent-soft);border-radius:999px;padding:3px 12px;width:46px;height:28px}
+  /* folha "Mais" e lista de quem está online */
+  .sheet-bg{display:block;position:fixed;inset:0;z-index:40;background:rgba(10,20,25,.38)}
+  .sheet{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--surface);border-radius:18px 18px 0 0;
+    padding:8px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));max-height:80vh;overflow-y:auto;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
+  .sheet[hidden],.sheet-bg[hidden]{display:none!important}
+  .sheet .grab{width:40px;height:4px;border-radius:4px;background:var(--line);align-self:center;margin:4px 0 10px}
+  .sheet .who-sheet{display:flex;align-items:center;gap:12px;padding:6px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .sheet a,.sheet button.item{display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--ink);text-decoration:none;font:inherit;font-size:15.5px;font-weight:500;text-align:left;width:100%}
+  .sheet a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+  .sheet .sep{height:1px;background:var(--line);margin:6px 0}
+  #online-pop.online-pop{left:8px;right:8px;width:auto;bottom:calc(var(--bn-h) + 10px + env(safe-area-inset-bottom,0px));top:auto;max-height:60vh;border-radius:16px}
+}
+@media (max-width:480px){
+  .kpis-3 .kpi small{display:none}
+}
+@media (max-width:380px){
+  .filters{grid-template-columns:minmax(0,1fr)}
+  .kpis-3 .kpi b{font-size:21px}
+  .bottomnav a,.bottomnav button{font-size:10.5px}
 }
 .tabs a.online-badge,.online-badge{display:inline-flex;border-bottom:0;align-items:center;gap:6px;color:var(--ok);font-weight:600;text-decoration:none;padding:3px 9px;border-radius:999px;background:var(--ok-soft);font-size:12px;line-height:1.3}
 .online-badge{border:0;cursor:pointer;font-family:inherit}
@@ -262,6 +383,9 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 <div id="savebar-slot"></div>
   </div>
 </div>
+<nav id="bottomnav" class="bottomnav" aria-label="Menu" hidden></nav>
+<div id="sheet-bg" class="sheet-bg" hidden data-act="maisFechar"></div>
+<div id="sheet" class="sheet" role="dialog" aria-label="Mais opções" hidden></div>
 <datalist id="dl-itens"></datalist>
 <datalist id="dl-forn"></datalist>
 <script>
@@ -385,6 +509,8 @@ function render(){
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
+  labelTables();
+  renderBottomNav();
   if (r === 'atualizar') refreshUpdTotals();
   fillDatalists();
   resolveNames();
@@ -435,8 +561,8 @@ function vPainel(){
   return `<div class="stack">
     <div class="row spread"><div><div class="eyebrow">Situação em ${fmtD(today())}</div><h2>Painel do estoque</h2></div>
       ${ultima ? `<span class="muted">Última atualização: ${esc(CATNAME[ultima.categoria]||'')} em ${fmtD(ultima.data)}${fmtH(ultima.criadoEm) ? ' às ' + fmtH(ultima.criadoEm) : ''}${nameOf(ultima.autor) ? ' por ' + esc(nameOf(ultima.autor)) : ''}</span>` : ''}</div>
-    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-      <div class="kpi"><span class="eyebrow">Itens monitorados</span><b>${itens.length}</b><small>${semMin} sem estoque mínimo definido</small></div>
+    <div class="kpis kpis-3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+      <div class="kpi"><span class="eyebrow">Itens<span class="hide-m"> monitorados</span></span><b>${itens.length}</b><small>${semMin} sem estoque mínimo definido</small></div>
       <div class="kpi crit"><span class="eyebrow">Zerados</span><b>${zer}</b><small>saldo igual a zero</small></div>
       <div class="kpi warn"><span class="eyebrow">Repor</span><b>${rep}</b><small>no mínimo ou &lt; 1 semana de uso</small></div>
     </div>
@@ -504,7 +630,7 @@ function vAtualizar(){
       </div>
       <label class="f" style="flex:1;max-width:320px">Buscar item<input id="upd-q" data-upd="q" type="search" placeholder="Ex.: creatinina" value="${esc(d.q)}"></label>
     </div>
-    <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Saldo atual</th><th class="n">Recebido</th><th class="n">${lbl}</th><th class="n">Novo saldo</th></tr></thead>
+    <div class="tablewrap"><table class="upd-table"><thead><tr><th>Item</th><th class="n">Saldo atual</th><th class="n">Recebido</th><th class="n">${lbl}</th><th class="n">Novo saldo</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum item encontrado. Cadastre itens na aba Itens.</td></tr>`}</tbody></table></div>
     <section class="panel"><h3 style="margin-bottom:6px">Histórico de ${esc(CATNAME[d.cat])}</h3>${hist ? `<ul class="hist">${hist}</ul>` : `<div class="empty">Ainda não há lançamentos desta categoria no sistema. O saldo atual veio da planilha (contagem de ${fmtD(cat?.ultimaAtualizacao)}).</div>`}</section>
   </div>`;
@@ -820,8 +946,8 @@ document.addEventListener('click', e => {
     case 'itemConfirm': S.itemConfirm = id || null; break;
     case 'itemDelete': itemDelete(id); return;
     case 'recarregar': if (!S.uid || $('#app').hidden) { iniciarSessao(); return; } carregar().then(render, dbErr); return;
-    case 'sair': sair(); return;
-    case 'senhaPropria': S.minhaSenha = !S.minhaSenha; renderSenhaPropria(); return;
+    case 'sair': S.maisAberto = false; renderBottomNav(); sair(); return;
+    case 'senhaPropria': S.maisAberto = false; renderBottomNav(); S.minhaSenha = !S.minhaSenha; renderSenhaPropria(); if (S.minhaSenha) window.scrollTo(0,0); return;
     case 'senhaPropriaSalvar': salvarSenhaPropria(); return;
     case 'usrEdit': S.usrEdit = id || null; S.usrConfirm = null; S.usrSenha = null; break;
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
@@ -831,6 +957,8 @@ document.addEventListener('click', e => {
     case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.'); unSalvar(id, nome, null); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
     case 'unCriar': { const nome = ($('#un-nova')?.value || '').trim(); if (!nome) return toast('Informe o nome da nova unidade.'); unSalvar(null, nome, true); return; }
+    case 'maisAbrir': S.maisAberto = !S.maisAberto; renderBottomNav(); return;
+    case 'maisFechar': S.maisAberto = false; renderBottomNav(); return;
     case 'onlineToggle': S.onlineOpen = !S.onlineOpen; renderMe(); renderOnlinePop(); return;
     case 'onlineFechar': S.onlineOpen = false; renderMe(); renderOnlinePop(); return;
     case 'audAba': audDraft().aba = b.dataset.aba; break;
@@ -1115,6 +1243,60 @@ function ultimoAcesso(id){
   if (estaOnline(pr)) return '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>';
   return `${fmtD(dataLocal(pr.visto_em))} às ${fmtH(pr.visto_em)}`;
 }
+// ---------- celular: rótulos dos cartões, abas de baixo e folha "Mais" ----------
+function labelTables(){
+  document.querySelectorAll('#view .tablewrap > table').forEach(t => {
+    const heads = [...(t.tHead?.rows[0]?.cells || [])].map(th => th.textContent.trim());
+    [...t.tBodies].forEach(tb => [...tb.rows].forEach(tr => {
+      let col = 0;
+      [...tr.cells].forEach((td, i) => {
+        const span = td.colSpan || 1;
+        if (span === 1) {
+          const lab = heads[col] || '';
+          td.dataset.label = lab;
+          if (i === 0) td.classList.add('cell-title');
+          else if (td.textContent.trim() === '—' && !td.querySelector('input,select,button')) td.classList.add('cell-dash');
+          else if (!lab) td.classList.add(td.textContent.trim() || td.querySelector('button,input,select') ? 'cell-acts' : 'cell-empty');
+        }
+        col += span;
+      });
+    }));
+  });
+}
+const ABA_CURTA = {painel:'Painel', atualizar:'Contagem', notas:'Notas', precos:'Preços', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
+const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','auditoria','usuarios'];
+function abasVisiveis(){
+  return ABA_ORDEM.map(k => document.querySelector(`#tabs a[href="#${k}"]`)).filter(a => a && !a.hidden)
+    .map(a => ({k:a.getAttribute('href').slice(1), ic:a.querySelector('svg')?.outerHTML || ''}));
+}
+const IC_MAIS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>';
+function renderBottomNav(){
+  const nav = $('#bottomnav'); if (!nav) return;
+  if ($('#app').hidden || !S.ready) { nav.hidden = true; return; }
+  nav.hidden = false;
+  const abas = abasVisiveis(), r = route();
+  const principais = abas.slice(0, 4), resto = abas.slice(4);
+  const noMais = resto.some(a => a.k === r);
+  nav.innerHTML = principais.map(a => `<a href="#${a.k}" aria-current="${a.k === r ? 'page' : 'false'}">${a.ic}<span>${esc(ABA_CURTA[a.k])}</span></a>`).join('')
+    + `<button type="button" data-act="maisAbrir" aria-current="${noMais || S.maisAberto ? 'page' : 'false'}" aria-haspopup="dialog">${IC_MAIS}<span>Mais</span></button>`;
+  renderSheet();
+}
+function renderSheet(){
+  const sh = $('#sheet'), bg = $('#sheet-bg'); if (!sh) return;
+  const aberto = !!S.maisAberto && !$('#app').hidden;
+  sh.hidden = !aberto; bg.hidden = !aberto;
+  if (!aberto) return;
+  const abas = abasVisiveis().slice(4), r = route(), u = meuCadastro(), p = perfilAtual();
+  const ICK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
+  const ICO = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>';
+  sh.innerHTML = `<div class="grab" aria-hidden="true"></div>
+    <div class="who-sheet"><span class="av ini">${esc(iniciais(u?.nome || u?.usuario))}</span><span style="min-width:0"><b class="sheet-nome"></b><br><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span></span></div>
+    ${abas.map(a => `<a href="#${a.k}" data-act="maisFechar" aria-current="${a.k === r ? 'page' : 'false'}">${a.ic}<span>${esc(TELAS[a.k] || a.k)}</span></a>`).join('')}
+    ${abas.length ? '<div class="sep"></div>' : ''}
+    <button type="button" class="item" data-act="senhaPropria">${ICK}<span>Trocar senha</span></button>
+    <button type="button" class="item" data-act="sair">${ICO}<span>Sair</span></button>`;
+  sh.querySelector('.sheet-nome').textContent = u?.nome || u?.usuario || '';
+}
 function renderOnlinePop(){
   let box = document.getElementById('online-pop');
   if (!S.onlineOpen || perfilAtual() !== 'admin' || $('#app').hidden) { box?.remove(); return; }
@@ -1132,7 +1314,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('#online-pop') || e.target.closest('[data-act="onlineToggle"]')) return;
   S.onlineOpen = false; renderMe(); renderOnlinePop();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.onlineOpen) { S.onlineOpen = false; renderMe(); renderOnlinePop(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.maisAberto) { S.maisAberto = false; renderBottomNav(); } if (e.key === 'Escape' && S.onlineOpen) { S.onlineOpen = false; renderMe(); renderOnlinePop(); } });
 function onlineHtml(){
   const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
   return `<section class="panel stack" style="gap:10px"><div class="row spread"><h3><span class="row" style="gap:8px"><span class="dot-on"></span>Online agora <span class="muted" style="font-weight:400">(${on.length})</span></span></h3>
@@ -1314,6 +1496,7 @@ function setSync(txt){ const el = $('#sync'); if (el) el.innerHTML = `${esc(txt)
 
 // ---------- login ----------
 function mostrar(tela){
+  if (tela !== 'app') { S.maisAberto = false; const bn = $('#bottomnav'); if (bn) bn.hidden = true; renderSheet?.(); }
   $('#auth').hidden = tela !== 'auth'; $('#pendente').hidden = tela !== 'pendente'; $('#app').hidden = tela !== 'app';
 }
 function authMsg(t, ok){ const m = $('#auth-msg'); m.textContent = t || ''; m.className = ok ? 'muted' : 'delta-neg'; }
