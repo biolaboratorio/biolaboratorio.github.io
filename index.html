@@ -152,6 +152,12 @@ details summary{cursor:pointer}
 .av.ini{display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft)}
 .me .who-n{color:var(--ink);font-weight:500}
 .tabs a.online-badge,.online-badge{display:inline-flex;border-bottom:0;align-items:center;gap:6px;color:var(--ok);font-weight:600;text-decoration:none;padding:3px 9px;border-radius:999px;background:var(--ok-soft);font-size:12px;line-height:1.3}
+.online-badge{border:0;cursor:pointer;font-family:inherit}
+.online-pop{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 92px);right:max(16px,env(safe-area-inset-right,0px));width:min(420px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.online-pop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.online-pop li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.online-pop li:first-child{border-top:0}
+.online-pop .meta{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
 .online-badge i,.dot-on{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
 .dot-off{width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block}
 .filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
@@ -778,6 +784,8 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'onlineToggle': S.onlineOpen = !S.onlineOpen; renderMe(); renderOnlinePop(); return;
+    case 'onlineFechar': S.onlineOpen = false; renderMe(); renderOnlinePop(); return;
     case 'audAba': audDraft().aba = b.dataset.aba; break;
     case 'audOpen': { const a = audDraft(); a.open = a.open === id ? null : id; break; }
     case 'audCsv': audCsv(); return;
@@ -870,7 +878,7 @@ function renderMe(){
   const el = $('#me'); if (!el) return;
   const p = perfilAtual(), u = meuCadastro();
   const on = p === 'admin' ? onlineAgora().length : 0;
-  el.innerHTML = `${p === 'admin' ? `<a href="#usuarios" class="online-badge" title="Pessoas com o sistema aberto agora"><i></i>${on} online</a>` : ''}<span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span>
+  el.innerHTML = `${p === 'admin' ? `<button type="button" class="online-badge" data-act="onlineToggle" aria-expanded="${!!S.onlineOpen}" aria-controls="online-pop" title="Ver quem está com o sistema aberto agora"><i></i>${on} online</button>` : ''}<span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span>
     <button type="button" class="ghost sm" data-act="senhaPropria">Trocar senha</button><button type="button" class="ghost sm" data-act="sair">Sair</button>`;
   el.querySelector('.who-n').textContent = u?.nome || u?.usuario || '';
 }
@@ -997,7 +1005,7 @@ const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
 let ultimoSinal = 0;
 async function heartbeat(forcar){
   if (!sb || !S.uid) return;
-  const agora = Date.now(); if (!forcar && agora - ultimoSinal < 10000) return;
+  const agora = Date.now(); if (!forcar && agora - ultimoSinal < 3000) return;
   ultimoSinal = agora;
   try { await sb.rpc('marcar_presenca', {p_tela: route()}); } catch(e) {}
 }
@@ -1014,6 +1022,24 @@ function ultimoAcesso(id){
   if (estaOnline(pr)) return '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>';
   return `${fmtD(dataLocal(pr.visto_em))} às ${fmtH(pr.visto_em)}`;
 }
+function renderOnlinePop(){
+  let box = document.getElementById('online-pop');
+  if (!S.onlineOpen || perfilAtual() !== 'admin' || $('#app').hidden) { box?.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'online-pop'; box.className = 'online-pop'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Pessoas online'); document.body.appendChild(box); }
+  const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
+  box.innerHTML = `<div class="row spread"><h3 class="row" style="gap:8px"><span class="dot-on"></span>Online agora (${on.length})</h3><button type="button" class="ghost sm" data-act="onlineFechar">Fechar</button></div>
+    ${on.length ? `<ul>${on.map(pr => { const u = usrById(pr.usuario_id);
+      return `<li><span>${pessoa(pr.usuario_id)}</span><span class="meta">${esc(perfilNome(u?.perfil))} · ${esc(TELAS[pr.tela] || pr.tela || '—')}<br>desde ${fmtH(pr.entrou_em)} · ${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</span></li>`; }).join('')}</ul>`
+      : '<div class="muted">Ninguém com o sistema aberto agora.</div>'}
+    <div class="muted" style="font-size:12px">Atualiza a cada 30 segundos.</div>`;
+}
+// fecha a lista de online ao clicar fora ou apertar Esc
+document.addEventListener('click', e => {
+  if (!S.onlineOpen) return;
+  if (e.target.closest('#online-pop') || e.target.closest('[data-act="onlineToggle"]')) return;
+  S.onlineOpen = false; renderMe(); renderOnlinePop();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.onlineOpen) { S.onlineOpen = false; renderMe(); renderOnlinePop(); } });
 function onlineHtml(){
   const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
   return `<section class="panel stack" style="gap:10px"><div class="row spread"><h3><span class="row" style="gap:8px"><span class="dot-on"></span>Online agora <span class="muted" style="font-weight:400">(${on.length})</span></span></h3>
@@ -1191,6 +1217,7 @@ async function iniciarSessao(){
 }
 async function sair(){
   try { await sb.rpc('sair_presenca'); } catch(e) {}
+  S.onlineOpen = false; renderOnlinePop();
   await sb.auth.signOut(); S.uid = null; S.ready = false; S.upd = null; S.nf = null; S.minhaSenha = false; renderSenhaPropria();
   $('#li-senha').value = ''; authMsg(''); mostrar('auth');
 }
@@ -1208,7 +1235,7 @@ async function boot(){
   setInterval(async () => {
     if (!S.ready || !S.uid) return;
     heartbeat(true);
-    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); if (route() === 'usuarios') render(); }
+    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'usuarios') render(); }
   }, 30000);
 }
 render();
