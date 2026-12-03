@@ -171,6 +171,11 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn:hover{background:var(--sunk);color:var(--ink)}
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
+.unidade-sel{padding-inline:4px}
+.unidade-sel span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600}
+.unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
+#unidade-login .unidade-sel{padding:0}
+#unidade-login .unidade-sel span{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
 @media (max-width:860px){
   :root{--side-w:0px}
   .shell{grid-template-columns:minmax(0,1fr)}
@@ -183,6 +188,9 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   .me-who{display:none}
   .me-acts{flex-direction:row}
   .side-btn span{display:none}
+  #unidade-side{order:2;flex-basis:100%}
+  #unidade-side .unidade-sel{flex-direction:row;align-items:center;gap:8px;padding:0}
+  #unidade-side .unidade-sel select{flex:1}
   nav.tabs{order:3;flex-basis:100%;flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:2px;margin-inline:-6px}
   nav.tabs::-webkit-scrollbar{display:none}
   nav.tabs a{flex-direction:column;gap:3px;padding:6px 10px;font-size:11px}
@@ -209,6 +217,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
       <p class="muted">Controle semanal de reagentes, gasometria, material de coleta, testes rápidos e papelaria.</p>
     </div>
     <form id="form-entrar" class="stack" style="gap:12px" novalidate>
+      <div id="unidade-login"></div>
       <label class="f">Usuário<input id="li-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="f">Senha<input id="li-senha" type="password" autocomplete="current-password" required></label>
       <button class="primary" type="submit" id="li-btn">Entrar</button>
@@ -232,6 +241,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
       <div class="brand-row"><img class="logo" src="logo.png" alt="Logo do Biolaboratório de Análises Clínicas" width="44" height="44"><h1>Biolaboratório<span class="h1-sub">Controle de Insumos</span></h1></div>
       <span class="sub" id="sync">Conectando…</span>
     </div>
+    <div id="unidade-side"></div>
     <nav class="tabs" id="tabs" aria-label="Menu principal">
       <a href="#painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></a>
       <a href="#atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>Atualização semanal</span></a>
@@ -1008,7 +1018,7 @@ async function usrCriar(){
   S.busy = true; render();
   try {
     // cliente separado, sem guardar sessão: cria a conta sem desconectar o administrador
-    const tmp = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'insumos-cadastro'}});
+    const tmp = window.supabase.createClient(unidade.supabaseUrl, unidade.supabaseAnonKey, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'insumos-cadastro'}});
     const {data, error} = await tmp.auth.signUp({email: emailDe(n.usuario), password: n.senha, options:{data:{usuario:n.usuario, nome:n.nome}}});
     if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Esse usuário já existe.' : /signups? (are )?not allowed|disabled/i.test(error.message) ? 'O Supabase está com novos cadastros desligados. Ligue “Allow new users to sign up” em Authentication (veja o guia).' : error.message);
     const id = data?.user?.id; if (!id) throw new Error('O Supabase não devolveu o novo usuário. Confira se “Confirm email” está desligado.');
@@ -1179,11 +1189,54 @@ function dbErr(e){
 
 // ---------- dados ----------
 const CFG = window.INSUMOS_CONFIG || {};
-const configOk = CFG.supabaseUrl && CFG.supabaseAnonKey && !/COLE_AQUI/.test(CFG.supabaseUrl + CFG.supabaseAnonKey);
-const sb = configOk && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+// Cada unidade tem a sua própria base (projeto Supabase) e os seus próprios usuários
+const UNIDADES = (Array.isArray(CFG.unidades) && CFG.unidades.length ? CFG.unidades
+  : [{id:'principal', nome:'Unidade principal', supabaseUrl:CFG.supabaseUrl, supabaseAnonKey:CFG.supabaseAnonKey}])
+  .filter(u => u && u.supabaseUrl && u.supabaseAnonKey && !/COLE_AQUI/.test(u.supabaseUrl + u.supabaseAnonKey));
+const clientes = {};
+function lerUnidadeSalva(){ try { return localStorage.getItem('insumos-unidade'); } catch(e) { return null; } }
+function salvarUnidade(id){ try { localStorage.setItem('insumos-unidade', id); } catch(e) {} }
+let unidade = UNIDADES.find(u => u.id === lerUnidadeSalva()) || UNIDADES[0] || null;
+function clienteDe(u){
+  if (!u || !window.supabase) return null;
+  if (!clientes[u.id]) {
+    const c = window.supabase.createClient(u.supabaseUrl, u.supabaseAnonKey, {auth:{storageKey:'insumos-' + u.id}});
+    c.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && c === sb) mostrar('auth'); });
+    clientes[u.id] = c;
+  }
+  return clientes[u.id];
+}
+let sb = clienteDe(unidade);
 const emailDe = usuario => `${String(usuario).trim().toLowerCase()}@${CFG.dominioUsuarios || 'usuarios.insumos-sj.app'}`;
+function seletorUnidade(id){
+  return `<label class="f unidade-sel"><span>Unidade</span><select id="${id}" data-unidade aria-label="Unidade">${UNIDADES.map(u => `<option value="${esc(u.id)}" ${u.id === unidade?.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></label>`;
+}
+function pintarSeletores(){
+  const a = $('#unidade-side'), b = $('#unidade-login');
+  if (a) a.innerHTML = seletorUnidade('sel-unidade-side');
+  if (b) b.innerHTML = seletorUnidade('sel-unidade-login');
+  document.title = `${unidade ? unidade.nome + ' · ' : ''}Biolaboratório - Controle de Insumos`;
+}
+async function trocarUnidade(id){
+  const u = UNIDADES.find(x => x.id === id); if (!u || u.id === unidade?.id) return;
+  try { if (S.uid) await sb.rpc('sair_presenca'); } catch(e) {}
+  unidade = u; salvarUnidade(u.id); sb = clienteDe(u);
+  // limpa tudo da unidade anterior
+  S.gen = (S.gen || 0) + 1;
+  Object.assign(S, {uid:null, ready:false, cats:{}, notas:[], forns:[], atual:[], usuarios:[], names:{}, presenca:[], cm:{},
+    upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, usrEdit:null, usrConfirm:null, usrSenha:null, novoUsr:null,
+    itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, onlineOpen:false, minhaSenha:false, busy:false});
+  renderOnlinePop(); renderSenhaPropria();
+  $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
+  pintarSeletores(); authMsg('');
+  location.hash = 'painel';
+  await iniciarSessao();
+  toast(`Unidade: ${u.nome}`);
+}
+document.addEventListener('change', e => { if (e.target.matches('[data-unidade]')) { e.target.blur(); trocarUnidade(e.target.value); } });
 
 async function carregar(){
+  const gen = S.gen;
   const [cats, itens, precos, notas, atual, forns, perfis] = await Promise.all([
     sb.from('categorias').select('*').order('ordem'),
     sb.from('itens').select('*'),
@@ -1193,6 +1246,7 @@ async function carregar(){
     sb.from('fornecedores').select('*'),
     sb.from('perfis').select('*'),
   ]);
+  if (gen !== S.gen) return;   // trocou de unidade no meio do carregamento
   const err = [cats, itens, atual, perfis].find(r => r.error);
   if (err) throw err.error;
   const pm = {}; (precos.data||[]).forEach(p => pm[p.item_id] = p.ultimo_preco);
@@ -1236,7 +1290,10 @@ document.addEventListener('submit', async e => {
   }
 });
 async function iniciarSessao(){
+  pintarSeletores();
+  const gen = S.gen;
   const {data:{session}} = await sb.auth.getSession();
+  if (gen !== S.gen) return;
   if (!session) { mostrar('auth'); return; }
   S.uid = session.user.id;
   const {data:me} = await sb.from('perfis').select('*').eq('id', S.uid).maybeSingle();
@@ -1259,10 +1316,10 @@ async function sair(){
 
 async function boot(){
   if (!sb) {
-    document.body.innerHTML = `<div class="auth"><div class="authcard"><h1 style="font-size:20px">Falta configurar o sistema</h1><p class="muted">Abra o arquivo <b>config.js</b> e cole a URL e a chave pública (anon key) do seu projeto Supabase, como explica o guia de instalação.</p></div></div>`;
+    document.body.innerHTML = `<div class="auth"><div class="authcard"><h1 style="font-size:20px">Falta configurar o sistema</h1><p class="muted">Abra o arquivo <b>config.js</b> e cadastre pelo menos uma unidade com a URL e a chave pública do projeto Supabase, como explica o guia de instalação.</p></div></div>`;
     return;
   }
-  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') mostrar('auth'); });
+  S.gen = 0;
   await iniciarSessao();
   // atualiza sozinho a cada minuto enquanto a página estiver aberta
   setInterval(async () => { if (document.hidden || !S.ready || S.busy) return; try { await carregar(); render(); } catch(e) {} }, 60000);
