@@ -954,6 +954,8 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'descConfirm': S.descConfirm = id || null; break;
+    case 'desconectar': desconectar(id); return;
     case 'unEdit': S.unEdit = id || null; break;
     case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.'); unSalvar(id, nome, null); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
@@ -1230,6 +1232,27 @@ async function heartbeat(forcar){
   const agora = Date.now(); if (!forcar && agora - ultimoSinal < 3000) return;
   ultimoSinal = agora;
   try { await sb.rpc('marcar_presenca', {p_tela: route(), p_unidade: S.unidade}); } catch(e) {}
+  try { await conferirSessao(); } catch(e) {}
+}
+async function desconectar(id){
+  if (!pode('usuarios') || id === S.uid || S.busy) return;
+  const u = usrById(id); S.busy = true; render();
+  try {
+    const {error} = await sb.rpc('admin_desconectar', {p_id:id}); if (error) throw error;
+    toast(`${u?.nome || u?.usuario || 'Usuário'} foi desconectado.`);
+    S.descConfirm = null; await carregarPresenca();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render(); renderMe();
+}
+// Se o Administrador encerrou a sessão (ou desativou o cadastro), volta para o login com um aviso
+async function conferirSessao(){
+  if (!sb || !S.uid || !S.ready) return;
+  const {data, error} = await sb.rpc('meu_perfil', {});
+  if (error || data) return;   // erro de rede: tenta de novo no próximo sinal
+  S.onlineOpen = false; renderOnlinePop(); S.maisAberto = false;
+  try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
+  S.uid = null; S.ready = false; S.gen++; S.unidades = []; S.unidade = null; S.aud = null; S.upd = null; S.nf = null;
+  mostrar('auth'); authMsg('Sua sessão foi encerrada pelo administrador. Entre novamente para continuar.');
 }
 async function carregarPresenca(){
   const r = await sb.from('presenca').select('*');
@@ -1320,8 +1343,11 @@ function onlineHtml(){
   const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
   return `<section class="panel stack" style="gap:10px"><div class="row spread"><h3><span class="row" style="gap:8px"><span class="dot-on"></span>Online agora <span class="muted" style="font-weight:400">(${on.length})</span></span></h3>
     <span class="muted" style="font-size:12.5px">Atualiza a cada 30 segundos</span></div>
-    ${on.length ? `<div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Tela aberta</th><th>Entrou às</th><th>Tempo no sistema</th></tr></thead><tbody>
-      ${on.map(pr => { const u = usrById(pr.usuario_id); return `<tr><td>${pessoa(pr.usuario_id)}</td><td>${esc(perfilNome(u?.perfil))}</td><td>${esc(TELAS[pr.tela] || pr.tela || '—')}</td><td>${fmtH(pr.entrou_em)}</td><td>${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</td></tr>`; }).join('')}
+    ${on.length ? `<div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Tela aberta</th><th>Entrou às</th><th>Tempo no sistema</th><th></th></tr></thead><tbody>
+      ${on.map(pr => { const u = usrById(pr.usuario_id); const eu = pr.usuario_id === S.uid; const conf = S.descConfirm === pr.usuario_id;
+        return `<tr><td>${pessoa(pr.usuario_id)}</td><td>${esc(perfilNome(u?.perfil))}</td><td>${esc(TELAS[pr.tela] || pr.tela || '—')}</td><td>${fmtH(pr.entrou_em)}</td><td>${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</td>
+        <td style="white-space:nowrap">${eu ? '' : conf ? `<span class="muted" style="font-size:12.5px">Desconectar ${esc(u?.nome || u?.usuario || '')}?</span> <button class="danger sm" data-act="desconectar" data-id="${esc(pr.usuario_id)}" ${S.busy ? 'disabled' : ''}>Sim, desconectar</button> <button class="sm" data-act="descConfirm" data-id="">Cancelar</button>`
+          : `<button class="sm danger" data-act="descConfirm" data-id="${esc(pr.usuario_id)}">Desconectar</button>`}</td></tr>`; }).join('')}
     </tbody></table></div>` : `<div class="muted">Ninguém além de você com o sistema aberto.</div>`}</section>`;
 }
 
@@ -1391,7 +1417,7 @@ function vAuditoria(){
       ${ac.map(x => { const pr = (S.presenca||[]).find(p => p.acesso_id === x.id); const on = pr && estaOnline(pr);
         const fim = x.saiu_em || x.ultimo_sinal;
         return `<tr><td>${pessoa(x.usuario_id)}</td><td class="num">${fmtD(dataLocal(x.entrou_em))} ${fmtH(x.entrou_em)}</td><td class="num">${fmtH(x.ultimo_sinal)}</td>
-          <td>${on ? '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>' : x.saiu_em ? 'Saiu às ' + fmtH(x.saiu_em) : '<span class="muted">Fechou sem sair</span>'}</td>
+          <td>${on ? '<span class="row" style="gap:6px"><span class="dot-on"></span>Online agora</span>' : x.encerrado_por ? `Desconectado por ${esc(nameOf(x.encerrado_por) || 'administrador')} às ${fmtH(x.saiu_em)}` : x.saiu_em ? 'Saiu às ' + fmtH(x.saiu_em) : '<span class="muted">Fechou sem sair</span>'}</td>
           <td>${duracao(new Date(on ? Date.now() : fim).getTime() - new Date(x.entrou_em).getTime())}</td></tr>`; }).join('') || `<tr><td colspan="5" class="empty">Nenhum acesso registrado no período.</td></tr>`}
       </tbody></table></div>`;
   }
