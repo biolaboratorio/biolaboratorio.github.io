@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Biolaboratório - Controle de Insumos</title>
+<script>try { var t = localStorage.getItem('biolab-tema'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -174,6 +175,13 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
+.tema-side{padding-inline:4px;margin-top:-6px}
+.tema-sel{display:flex;flex-direction:column;gap:4px}
+.tema-sel > span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600;color:var(--muted)}
+.tema-sel .seg{display:flex;width:100%;background:var(--sunk)}
+.tema-sel .seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 4px;font-size:12.5px;background:transparent;color:var(--muted)}
+.tema-sel .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tema-sel .ic{width:15px;height:15px}
 .unidades-check{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:flex;flex-wrap:wrap;gap:8px 18px}
 .unidades-check legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
@@ -204,6 +212,9 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   .me-who,.me-acts{display:none}
   .online-badge{min-height:38px;padding:4px 12px}
   #unidade-side{grid-column:1/-1}
+  .side .tema-side{display:none}
+  .sheet .tema-sel{padding:8px 8px 10px}
+  .sheet .tema-sel .seg button{min-height:44px;font-size:14px}
   #unidade-side .unidade-sel{flex-direction:row;align-items:center;gap:10px;padding:0}
   #unidade-side .unidade-sel span{flex:none}
   #unidade-side .unidade-sel select{flex:1;min-width:0}
@@ -366,6 +377,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
       <span class="sub" id="sync">Conectando…</span>
     </div>
     <div id="unidade-side"></div>
+    <div id="tema-side" class="tema-side"></div>
     <nav class="tabs" id="tabs" aria-label="Menu principal">
       <a href="#painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></a>
       <a href="#atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>Atualização semanal</span></a>
@@ -510,6 +522,7 @@ function render(){
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
+  renderTema();
   labelTables();
   renderBottomNav();
   if (r === 'atualizar') refreshUpdTotals();
@@ -954,6 +967,7 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
     case 'unEdit': S.unEdit = id || null; break;
@@ -1317,10 +1331,28 @@ function renderSheet(){
     <div class="who-sheet"><span class="av ini">${esc(iniciais(u?.nome || u?.usuario))}</span><span style="min-width:0"><b class="sheet-nome"></b><br><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span></span></div>
     ${abas.map(a => `<a href="#${a.k}" data-act="maisFechar" aria-current="${a.k === r ? 'page' : 'false'}">${a.ic}<span>${esc(TELAS[a.k] || a.k)}</span></a>`).join('')}
     ${abas.length ? '<div class="sep"></div>' : ''}
+    ${temaHtml()}
+    <div class="sep"></div>
     <button type="button" class="item" data-act="senhaPropria">${ICK}<span>Trocar senha</span></button>
     <button type="button" class="item" data-act="sair">${ICO}<span>Sair</span></button>`;
   sh.querySelector('.sheet-nome').textContent = u?.nome || u?.usuario || '';
 }
+// ---------- tema claro / escuro ----------
+function temaSalvo(){ try { const t = localStorage.getItem('biolab-tema'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch(e) { return 'auto'; } }
+function aplicarTema(t){
+  try { t === 'auto' ? localStorage.removeItem('biolab-tema') : localStorage.setItem('biolab-tema', t); } catch(e) {}
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  renderTema(); renderSheet();
+}
+function temaHtml(){
+  const t = temaSalvo();
+  const SOL = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const LUA = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const AUTO = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+  const b = (v, ic, l, tit) => `<button type="button" data-act="tema" data-tema="${v}" aria-pressed="${t === v}" title="${tit}">${ic}<span>${l}</span></button>`;
+  return `<div class="tema-sel"><span>Tema</span><div class="seg" role="group" aria-label="Tema">${b('light', SOL, 'Claro', 'Tema claro')}${b('dark', LUA, 'Escuro', 'Tema escuro')}${b('auto', AUTO, 'Auto', 'Seguir o tema do aparelho')}</div></div>`;
+}
+function renderTema(){ const el = $('#tema-side'); if (el) el.innerHTML = temaHtml(); }
 function renderOnlinePop(){
   let box = document.getElementById('online-pop');
   if (!S.onlineOpen || perfilAtual() !== 'admin' || $('#app').hidden) { box?.remove(); return; }
