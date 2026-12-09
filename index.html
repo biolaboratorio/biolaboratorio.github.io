@@ -175,6 +175,15 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
+.file-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.file-btn{position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+.file-btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.file-btn .ic,.anexo-info .ic,.clip .ic{width:16px;height:16px}
+.anexo-campo > span{font-size:12px;color:var(--muted);font-weight:500}
+.anexo-box{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;background:var(--surface)}
+.anexo-info{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.clip{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-size:12.5px;font-weight:600}
 .tema-side{padding-inline:4px;margin-top:-6px}
 .tema-sel{display:flex;flex-direction:column;gap:4px}
 .tema-sel > span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600;color:var(--muted)}
@@ -234,7 +243,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   input[type="checkbox"]{min-height:0;width:20px;height:20px}
   input.qty{width:112px;min-height:42px}
   button,.btn{min-height:44px;padding:9px 16px}
-  button.sm{min-height:38px;padding:7px 12px}
+  button.sm,.btn.sm{min-height:38px;padding:7px 12px}
   button.ghost{min-height:38px;padding:7px 10px}
   .chip{min-height:38px;padding:7px 14px;font-size:14px}
   .seg{display:flex;width:100%}
@@ -726,9 +735,10 @@ function vNotas(){
   const rows = lista.map(n => {
     const t = notaTotal(n); const open = S.nfOpen === n._id;
     const conf = S.nfConfirm === n._id;
-    return `<tr class="click" data-act="nfToggle" data-id="${esc(n._id)}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td></tr>
-    ${open ? `<tr class="detail"><td colspan="6"><div class="stack" style="gap:10px">
+    return `<tr class="click" data-act="nfToggle" data-id="${esc(n._id)}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
+    ${open ? `<tr class="detail"><td colspan="7"><div class="stack" style="gap:10px">
       ${n.obs ? `<div class="muted">${esc(n.obs)}</div>` : ''}
+      ${anexoHtml(n)}
       <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Subtotal</th></tr></thead><tbody>
       ${(n.itens||[]).map(l => `<tr><td>${esc(l.nome)}${l.itemId ? '' : ' <span class="pill neu">fora do cadastro</span>'}</td><td class="n">${fmtN(l.qtd)}</td><td class="n">${fmtR(l.valorUnit)}</td><td class="n">${l.qtd!=null&&l.valorUnit!=null?fmtR(l.qtd*l.valorUnit):'—'}</td></tr>`).join('')}
       </tbody></table></div>
@@ -746,6 +756,12 @@ function vNotas(){
         <label class="f">Número da NF<input id="nf-numero" data-nf="numero" value="${esc(d.numero)}" inputmode="numeric" placeholder="175177"></label>
         <label class="f">Data de emissão<input id="nf-data" type="date" data-nf="data" value="${esc(d.data)}"></label>
         <label class="f w2">Fornecedor<input id="nf-forn" list="dl-forn" data-nf="fornecedor" value="${esc(d.fornecedor)}" placeholder="Enzyfarma, Sensorial, AR Rodrigues, IMAPS…"></label>
+        <div class="f anexo-campo" style="grid-column:1/-1"><span>Arquivo da nota fiscal (PDF, foto ou XML, até 10 MB)</span>
+          <div class="row" style="gap:10px">
+            <label class="btn sm file-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>${d.arquivo || d.anexoNome ? 'Trocar arquivo' : 'Escolher arquivo'}</span><input type="file" id="nf-arquivo" data-nf-file accept="application/pdf,image/*,.xml,text/xml" class="file-hidden"></label>
+            <span class="muted anexo-nome">${d.arquivo ? esc(d.arquivo.name) + ' · ' + tamanho(d.arquivo.size) + ' (será anexado ao salvar)' : d.anexoNome ? 'Anexado: ' + esc(d.anexoNome) : 'Nenhum arquivo escolhido'}</span>
+            ${d.arquivo ? '<button type="button" class="ghost sm" data-act="nfArquivoLimpar">Tirar</button>' : ''}
+          </div></div>
         <label class="f" style="grid-column:1/-1">Observação<input id="nf-obs" data-nf="obs" value="${esc(d.obs)}" placeholder="Opcional: pedido, boleto, vencimento…"></label>
       </div>
       <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
@@ -761,10 +777,76 @@ function vNotas(){
           <select id="nf-f-mes" data-nff="mes" aria-label="Filtrar mês"><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${f.mes===m?'selected':''}>${m.slice(5)}/${m.slice(0,4)}</option>`).join('')}</select>
           <input id="nf-f-q" type="search" data-nff="q" placeholder="NF ou item" value="${esc(f.q)}" aria-label="Buscar nota">
         </div></div>
-      <div class="tablewrap"><table><thead><tr><th>Data</th><th>NF</th><th>Fornecedor</th><th class="n">Itens</th><th class="n">Total</th><th>Estoque</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="6" class="empty">Nenhuma nota com esses filtros.</td></tr>`}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Data</th><th>NF</th><th>Fornecedor</th><th class="n">Itens</th><th class="n">Total</th><th>Estoque</th><th>Anexo</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhuma nota com esses filtros.</td></tr>`}</tbody></table></div>
     </section>
   </div>`;
+}
+// ---------- arquivo anexado à nota fiscal (Supabase Storage, pasta privada) ----------
+const BUCKET_NF = 'notas-fiscais';
+const TIPOS_NF = {pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', heic:'image/heic', xml:'text/xml'};
+const tamanho = b => b == null ? '' : b < 1024*1024 ? Math.max(1, Math.round(b/1024)) + ' KB' : (b/1024/1024).toFixed(1).replace('.', ',') + ' MB';
+function tipoDoArquivo(f){
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  const porExt = TIPOS_NF[ext];
+  if (f.type && Object.values(TIPOS_NF).concat('application/xml').includes(f.type)) return f.type;
+  return porExt || null;
+}
+function nomeSeguro(nome){
+  const n = nome.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  return (n || 'arquivo').slice(-80);
+}
+function validarArquivo(f){
+  if (!f) return 'Escolha um arquivo.';
+  if (!tipoDoArquivo(f)) return 'Use PDF, foto (JPG, PNG, WEBP, HEIC) ou o XML da NF-e.';
+  if (f.size > 10 * 1024 * 1024) return `O arquivo tem ${tamanho(f.size)}; o limite é 10 MB.`;
+  return null;
+}
+async function enviarAnexo(notaId, f){
+  const erro = validarArquivo(f); if (erro) throw new Error(erro);
+  const path = `${S.unidade}/${notaId}/${Date.now()}-${nomeSeguro(f.name)}`;
+  const up = await sb.storage.from(BUCKET_NF).upload(path, f, {contentType: tipoDoArquivo(f), upsert: false});
+  if (up.error) throw up.error;
+  const {data:anterior, error} = await sb.rpc('anexar_nota', {p_unidade:S.unidade, p_id:notaId, p_path:path, p_nome:f.name, p_tipo:tipoDoArquivo(f), p_tamanho:f.size});
+  if (error) { try { await sb.storage.from(BUCKET_NF).remove([path]); } catch(e) {} throw error; }
+  if (anterior && anterior !== path) { try { await sb.storage.from(BUCKET_NF).remove([anterior]); } catch(e) {} }
+}
+async function anexarNaLista(notaId, f){
+  if (!pode('notas') || S.busy) return;
+  S.busy = true; render();
+  try { await enviarAnexo(notaId, f); toast('Arquivo anexado à nota.'); S.nfOpen = notaId; await carregar(); }
+  catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+async function abrirAnexo(notaId){
+  const n = S.notas.find(x => x._id === notaId); if (!n?.anexoPath) return;
+  const janela = window.open('', '_blank');   // abre já no clique, para o navegador não bloquear
+  const ehXml = /xml/.test(n.anexoTipo || '') || /\.xml$/i.test(n.anexoPath);
+  const {data, error} = await sb.storage.from(BUCKET_NF).createSignedUrl(n.anexoPath, 120, ehXml ? {download: n.anexoNome || true} : undefined);
+  if (error || !data?.signedUrl) { janela?.close(); dbErr(error || new Error('Não foi possível abrir o arquivo.')); return; }
+  if (janela) janela.location.href = data.signedUrl; else location.href = data.signedUrl;
+}
+async function removerAnexo(notaId){
+  if (!pode('notas') || S.busy) return;
+  S.busy = true;
+  try {
+    const {data:anterior, error} = await sb.rpc('anexar_nota', {p_unidade:S.unidade, p_id:notaId, p_path:null, p_nome:null, p_tipo:null, p_tamanho:null});
+    if (error) throw error;
+    if (anterior) { try { await sb.storage.from(BUCKET_NF).remove([anterior]); } catch(e) {} }
+    toast('Arquivo removido da nota.'); S.anexoConfirm = null; await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+function anexoHtml(n){
+  const CLIP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>';
+  const admin = pode('notas');
+  const escolher = (rotulo) => `<label class="btn sm file-btn">${CLIP}<span>${rotulo}</span><input type="file" data-anexo-nota="${esc(n._id)}" accept="application/pdf,image/*,.xml,text/xml" class="file-hidden"></label>`;
+  if (!n.anexoPath) return `<div class="anexo-box"><span class="muted">Nenhum arquivo da nota anexado.</span>${admin ? escolher('Anexar arquivo') : ''}</div>`;
+  const conf = S.anexoConfirm === n._id;
+  return `<div class="anexo-box"><span class="anexo-info">${CLIP}<span><b>${esc(n.anexoNome || 'Arquivo da nota')}</b>${n.anexoTamanho ? ` <span class="muted">· ${tamanho(n.anexoTamanho)}</span>` : ''}</span></span>
+    <span class="row" style="gap:6px"><button type="button" class="sm" data-act="anexoAbrir" data-id="${esc(n._id)}">Abrir arquivo</button>
+    ${admin ? (conf ? `<span class="muted" style="font-size:12.5px">Remover o arquivo?</span><button type="button" class="danger sm" data-act="anexoRemover" data-id="${esc(n._id)}">Sim, remover</button><button type="button" class="sm" data-act="anexoConfirm" data-id="">Cancelar</button>`
+      : `${escolher('Trocar')}<button type="button" class="ghost sm" data-act="anexoConfirm" data-id="${esc(n._id)}" style="color:var(--crit)">Remover</button>`) : ''}</span></div>`;
 }
 function notasKpis(){
   const itens = allItems();
@@ -812,6 +894,7 @@ async function nfSave(){
     const {data:id, error} = await sb.rpc('salvar_nota', {p_unidade:S.unidade, p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada});
     if (error) throw error;
     toast(`NF ${d.numero.trim()} ${d.editId ? 'atualizada' : 'cadastrada'}${d.entrada ? ' e lançada no estoque' : ''}.`);
+    if (d.arquivo) { try { await enviarAnexo(id, d.arquivo); } catch(e) { toast('A nota foi salva, mas o arquivo não foi anexado: ' + (e.message || 'erro ao enviar') + '. Tente anexar de novo pela lista.'); } }
     S.nf = null; S.nfOpen = id;
     await carregar();
   } catch(e) { dbErr(e); }
@@ -822,6 +905,7 @@ async function nfDelete(id){
   const n = S.notas.find(x => x._id === id); if (!n) return;
   S.busy = true;
   try {
+    if (n.anexoPath) { try { await sb.storage.from(BUCKET_NF).remove([n.anexoPath]); } catch(e) {} }
     const {error} = await sb.rpc('excluir_nota', {p_unidade:S.unidade, p_id:id}); if (error) throw error;
     toast(`NF ${n.numero} excluída.`); S.nfConfirm = null; S.nfOpen = null;
     await carregar();
@@ -830,7 +914,7 @@ async function nfDelete(id){
 }
 function nfEdit(id){
   const n = S.notas.find(x => x._id === id); if (!n) return;
-  S.nf = {editId:id, numero:n.numero||'', data:n.data||today(), fornecedor:n.fornecedor||'', obs:n.obs||'', entrada: n.lancadoEstoque || !(n.itens||[]).some(l => l.qtd != null) ? true : false,
+  S.nf = {editId:id, anexoNome:n.anexoNome||'', numero:n.numero||'', data:n.data||today(), fornecedor:n.fornecedor||'', obs:n.obs||'', entrada: n.lancadoEstoque || !(n.itens||[]).some(l => l.qtd != null) ? true : false,
     linhas:(n.itens||[]).map(l => ({ref: l.itemId && l.categoria ? (S.cats[l.categoria]?.itens?.[l.itemId]?.nome || l.nome) + ' — ' + CATNAME[l.categoria] : l.nome, qtd: l.qtd ?? '', vu: l.valorUnit ?? ''}))};
   if (!S.nf.linhas.length) S.nf.linhas = [{ref:'',qtd:'',vu:''}];
   render(); $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'});
@@ -967,6 +1051,10 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'anexoAbrir': abrirAnexo(id); return;
+    case 'anexoConfirm': S.anexoConfirm = id || null; break;
+    case 'anexoRemover': removerAnexo(id); return;
+    case 'nfArquivoLimpar': if (S.nf) S.nf.arquivo = null; break;
     case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
@@ -1023,6 +1111,18 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.matches('[data-nf-file]')) {
+    const f = t.files && t.files[0]; t.value = '';
+    if (f) { const erro = validarArquivo(f); if (erro) { toast(erro); return; } S.nf.arquivo = f;
+      const nome = document.querySelector('.anexo-nome'); if (nome) nome.textContent = `${f.name} · ${tamanho(f.size)} (será anexado ao salvar)`;
+      const rot = t.closest('.file-btn')?.querySelector('span'); if (rot) rot.textContent = 'Trocar arquivo'; }
+    return;
+  }
+  if (t.matches('[data-anexo-nota]')) {
+    const f = t.files && t.files[0]; const id = t.dataset.anexoNota; t.value = '';
+    if (f) { const erro = validarArquivo(f); if (erro) { toast(erro); return; } t.blur(); anexarNaLista(id, f); }
+    return;
+  }
   if (t.dataset.nf === 'ref') {
     const it = lookupRef(t.value); const hint = t.nextElementSibling;
     if (hint) { hint.className = it ? 'muted' : 'delta-neg'; hint.textContent = t.value ? (it ? `${CATNAME[it.cat]} · saldo ${fmtN(it.saldo)}` : 'Item fora do cadastro: será registrado só na nota, sem entrada no estoque') : ' '; }
@@ -1484,8 +1584,8 @@ const emailDe = usuario => `${String(usuario).trim().toLowerCase()}@${CFG.domini
 
 // ---------- unidades ----------
 // Todas as unidades ficam na mesma base; cada registro pertence a uma unidade e o banco só mostra as liberadas.
-function lerUnidadeSalva(){ try { return localStorage.getItem('insumos-unidade'); } catch(e) { return null; } }
-function salvarUnidade(id){ try { localStorage.setItem('insumos-unidade', id); } catch(e) {} }
+function lerUnidadeSalva(){ try { return localStorage.getItem('insumos-unidade-' + S.uid); } catch(e) { return null; } }
+function salvarUnidade(id){ try { localStorage.setItem('insumos-unidade-' + S.uid, id); } catch(e) {} }
 const unidadeAtual = () => S.unidades.find(u => u.id === S.unidade) || null;
 async function carregarUnidades(){
   const [un, uu] = await Promise.all([sb.from('unidades').select('*').order('nome'), sb.from('usuario_unidades').select('*')]);
@@ -1536,7 +1636,7 @@ async function carregar(){
   (cats.data||[]).forEach(c => S.cats[c.id] = {nome:c.nome, ultimaAtualizacao:c.ultima_atualizacao, itens:{}});
   (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; S.cats[i.categoria].itens[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
     minimo: i.minimo == null ? null : Number(i.minimo), obs:i.obs, atualizadoEm:i.atualizado_em, ultimoPreco: pm[i.id] == null ? null : Number(pm[i.id])}; });
-  S.notas = (notas.data||[]).map(n => ({_id:n.id, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
+  S.notas = (notas.data||[]).map(n => ({_id:n.id, anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
