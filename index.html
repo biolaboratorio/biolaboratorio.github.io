@@ -455,24 +455,28 @@ const CATS = [
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
 const ROUTES = ['painel','atualizar','notas','precos','bi','itens','auditoria','usuarios'];
 const PERFIS = {
-  admin:    {nome:'Administrador', desc:'Faz tudo: lança, cadastra e exclui notas, mantém o cadastro de itens e gerencia usuários.'},
-  operador: {nome:'Operador',      desc:'Lança a atualização semanal e consulta painel e itens. Não vê notas fiscais, preços nem valores, e não altera o cadastro de itens.'},
-  consulta: {nome:'Consulta',      desc:'Somente visualiza painel, notas fiscais, preços e itens.'},
+  admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia usuários e unidades e pode desconectar quem está online.'},
+  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem) e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
+  consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
 };
 const PERMS = {
-  admin:    {lancar:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1},
+  admin:    {lancar:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
   operador: {lancar:1},
   consulta: {},
 };
+// Linhas da tabela "O que pode fazer" na aba Usuários ('ver' vale para todos; 'verFin' para Administrador e Consulta)
 const ACOES = [
-  ['ver', 'Ver painel, atualizações e itens'],
-  ['verFin', 'Ver notas fiscais, preços e valores'],
-  ['lancar', 'Lançar atualização semanal'],
-  ['notas', 'Cadastrar e editar notas fiscais'],
+  ['ver', 'Ver o Painel, os Itens e o histórico de contagens'],
+  ['lancar', 'Lançar a Atualização de Estoque (contagem)'],
+  ['verFin', 'Ver Notas Fiscais, Preços e valores em R$, e abrir os anexos'],
+  ['notas', 'Cadastrar e editar notas fiscais e anexar arquivos'],
   ['excluirNota', 'Excluir notas fiscais'],
   ['itens', 'Cadastrar, editar e remover itens'],
-  ['usuarios', 'Cadastrar usuários e definir perfis'],
-  ['auditoria', 'Ver auditoria, acessos e quem está online'],
+  ['bi', 'Ver o BI (gastos, fornecedores, top 10 e preços)'],
+  ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
+  ['online', 'Ver quem está online e desconectar usuários'],
+  ['usuarios', 'Cadastrar usuários, definir perfis e unidades e criar unidades'],
+  ['todasUnidades', 'Acessar todas as unidades (os demais, só as marcadas no cadastro)'],
 ];
 const S = {
   uid:null, names:{}, usuarios:[], usrEdit:null, usrConfirm:null, usrSenha:null, presenca:[], aud:null, unidades:[], todasUnidades:[], vinculos:[], unidade:null, gen:0,
