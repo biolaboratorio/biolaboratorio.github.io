@@ -559,7 +559,7 @@ function notaTotal(n){
 function route(){ const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'painel'; }
 // Operador não acessa notas fiscais, preços nem valores em R$
 function podeVer(area){
-  if (area === 'auditoria' || area === 'usuarios') return perfilAtual() === 'admin';
+  if (area === 'auditoria' || area === 'usuarios' || area === 'bi') return perfilAtual() === 'admin';
   return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
 }
 let pending = false;
