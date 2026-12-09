@@ -117,8 +117,9 @@ input.qty{width:96px;text-align:right;font-family:var(--f-mono)}
 input.bad{border-color:var(--crit);background:var(--crit-soft)}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500;min-width:0}
 .form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-@media (max-width:760px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.form .w3{grid-column:1/-1}}
 .form .w2{grid-column:span 2}
+.form .w3{grid-column:span 3}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg button{border:0;border-radius:0;padding:7px 12px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -249,7 +250,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   .seg{display:flex;width:100%}
   .seg button{flex:1;min-height:42px}
   .form{grid-template-columns:minmax(0,1fr)}
-  .form .w2{grid-column:auto}
+  .form .w2,.form .w3{grid-column:auto}
   .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .unidades-check{gap:12px 18px}
   .chk{min-height:32px}
@@ -459,7 +460,12 @@ const fmtR = n => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('pt
 const fmtD = d => { if (!d) return '—'; const [y,m,dd] = String(d).slice(0,10).split('-'); return `${dd}/${m}/${y}`; };
 const fmtH = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); };
 const today = () => { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0,10); };
-const parseNum = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return isNaN(n) ? NaN : n; };
+const parseNum = v => {
+  if (v === '' || v == null) return null;
+  let t = String(v).trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');   // 1.234,56 → 1234.56
+  const n = Number(t); return isNaN(n) ? NaN : n;
+};
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60) || 'item';
 const norm = s => String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const capDot = id => `<span class="cap" style="background:var(--c-${esc(id)})"></span>`;
@@ -504,7 +510,13 @@ function cobertura(it){
 }
 const fmtCob = c => c == null ? '<span class="muted">—</span>' : (c >= 52 ? '52+ sem' : fmtN(Math.floor(c*10)/10) + ' sem');
 
+function somaItens(n){
+  let t = 0, any = false;
+  for (const l of n.itens||[]) if (l.qtd != null && l.valorUnit != null) { t += l.qtd * l.valorUnit; any = true; }
+  return any ? t : null;
+}
 function notaTotal(n){
+  if (n.valorTotal != null) return n.valorTotal;   // valor total informado na NF
   if (n.total != null) return n.total;
   let t = 0, any = false;
   for (const l of n.itens||[]) if (l.qtd != null && l.valorUnit != null) { t += l.qtd * l.valorUnit; any = true; }
@@ -704,7 +716,7 @@ async function updSave(){
   } catch(e) { S.busy = false; dbErr(e); refreshUpdTotals(); }
 }
 // ---------- NOTAS FISCAIS ----------
-function nfDraft(){ if (!S.nf) S.nf = {editId:null, numero:'', data:today(), fornecedor:'', obs:'', entrada:true, linhas:[{ref:'',qtd:'',vu:''}]}; return S.nf; }
+function nfDraft(){ if (!S.nf) S.nf = {editId:null, numero:'', data:today(), fornecedor:'', obs:'', total:'', entrada:true, linhas:[{ref:'',qtd:'',vu:''}]}; return S.nf; }
 function lookupRef(ref){
   const r = norm(ref).trim(); if (!r) return null;
   for (const i of allItems()) if (norm(i.nome + ' — ' + CATNAME[i.cat]) === r || norm(i.nome) === r) return i;
@@ -738,6 +750,7 @@ function vNotas(){
     return `<tr class="click" data-act="nfToggle" data-id="${esc(n._id)}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
     ${open ? `<tr class="detail"><td colspan="7"><div class="stack" style="gap:10px">
       ${n.obs ? `<div class="muted">${esc(n.obs)}</div>` : ''}
+      ${totaisNotaHtml(n)}
       ${anexoHtml(n)}
       <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Subtotal</th></tr></thead><tbody>
       ${(n.itens||[]).map(l => `<tr><td>${esc(l.nome)}${l.itemId ? '' : ' <span class="pill neu">fora do cadastro</span>'}</td><td class="n">${fmtN(l.qtd)}</td><td class="n">${fmtR(l.valorUnit)}</td><td class="n">${l.qtd!=null&&l.valorUnit!=null?fmtR(l.qtd*l.valorUnit):'—'}</td></tr>`).join('')}
@@ -762,10 +775,11 @@ function vNotas(){
             <span class="muted anexo-nome">${d.arquivo ? esc(d.arquivo.name) + ' · ' + tamanho(d.arquivo.size) + ' (será anexado ao salvar)' : d.anexoNome ? 'Anexado: ' + esc(d.anexoNome) : 'Nenhum arquivo escolhido'}</span>
             ${d.arquivo ? '<button type="button" class="ghost sm" data-act="nfArquivoLimpar">Tirar</button>' : ''}
           </div></div>
-        <label class="f" style="grid-column:1/-1">Observação<input id="nf-obs" data-nf="obs" value="${esc(d.obs)}" placeholder="Opcional: pedido, boleto, vencimento…"></label>
+        <label class="f">Valor total da NF (R$)<input id="nf-total-inf" data-nf="total" inputmode="decimal" value="${esc(d.total)}" placeholder="Opcional"></label>
+        <label class="f w3">Observação<input id="nf-obs" data-nf="obs" value="${esc(d.obs)}" placeholder="Opcional: pedido, boleto, vencimento…"></label>
       </div>
       <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
-        <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td></td><td class="n"><b>Total</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
+        <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td></td><td class="n"><b>Soma dos itens</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
       <div class="row spread"><label class="row" style="gap:8px"><input type="checkbox" id="nf-entrada" data-nf="entrada" ${d.entrada?'checked':''}> Dar entrada das quantidades no estoque e atualizar o último preço</label>
         <button class="primary" data-act="nfSave" ${S.busy?'disabled':''}>${d.editId ? 'Salvar alterações' : 'Cadastrar nota'}</button></div>
       <div id="nf-msg" class="delta-neg" role="alert"></div>
@@ -848,6 +862,12 @@ function anexoHtml(n){
     ${admin ? (conf ? `<span class="muted" style="font-size:12.5px">Remover o arquivo?</span><button type="button" class="danger sm" data-act="anexoRemover" data-id="${esc(n._id)}">Sim, remover</button><button type="button" class="sm" data-act="anexoConfirm" data-id="">Cancelar</button>`
       : `${escolher('Trocar')}<button type="button" class="ghost sm" data-act="anexoConfirm" data-id="${esc(n._id)}" style="color:var(--crit)">Remover</button>`) : ''}</span></div>`;
 }
+function totaisNotaHtml(n){
+  const soma = somaItens(n);
+  if (n.valorTotal == null) return soma == null ? `<div class="muted" style="font-size:12.5px">Sem valor total: os itens não têm quantidade. ${pode('notas') ? 'Use “Editar nota” e informe o valor total da NF.' : ''}</div>` : '';
+  const dif = soma != null && Math.abs(soma - n.valorTotal) >= 0.01;
+  return `<div style="font-size:13px">Valor total informado: <b>${fmtR(n.valorTotal)}</b>${soma != null ? ` · Soma dos itens: ${fmtR(soma)}` : ''}${dif ? ' <span class="pill warn">diferente da soma</span>' : ''}</div>`;
+}
 function notasKpis(){
   const itens = allItems();
   const valor = itens.reduce((s,i) => s + (i.ultimoPreco && i.saldo > 0 ? i.ultimoPreco * i.saldo : 0), 0);
@@ -866,7 +886,7 @@ function notasKpis(){
     <div class="kpi"><span class="eyebrow">Compras no mês</span><b>${fmtR(gastoMes)}</b><small>${notasMes.length} nota${notasMes.length===1?'':'s'} em ${mes.slice(5)}/${mes.slice(0,4)}</small></div>
   </div>
   <section class="panel stack" style="gap:12px"><h3>Compras por fornecedor <span class="muted" style="font-weight:400">(todas as notas)</span></h3>${fornHtml}
-    <p class="muted" style="margin:0;font-size:12px">Notas importadas da planilha não têm quantidade, por isso o total delas aparece como “—”. Edite a nota e informe as quantidades para entrar na soma.</p></section>
+    <p class="muted" style="margin:0;font-size:12px">Notas sem quantidade e sem valor total (como as importadas da planilha) aparecem como “—”. Edite a nota e informe o valor total da NF para entrarem na soma.</p></section>
   </div>`;
 }
 function nfTotalsRefresh(){
@@ -889,9 +909,18 @@ async function nfSave(){
     itens.push({itemId: it?.id || null, categoria: it?.cat || null, nome: it?.nome || l.ref.trim().toUpperCase(), qtd:q, valorUnit:vu});
   }
   if (!itens.length) { msg.textContent = 'Adicione pelo menos um item à nota.'; return; }
+  const totalInf = parseNum(d.total);
+  if (totalInf != null && (isNaN(totalInf) || totalInf < 0)) { msg.textContent = 'Confira o valor total da NF (use, por exemplo, 1234,56).'; return; }
   msg.textContent = ''; S.busy = true; render();
   try {
-    const {data:id, error} = await sb.rpc('salvar_nota', {p_unidade:S.unidade, p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada});
+    const args = {p_unidade:S.unidade, p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada, p_total:totalInf};
+    let {data:id, error} = await sb.rpc('salvar_nota', args);
+    if (error && /p_total|function|schema cache/i.test(error.message || '') && totalInf == null) {
+      // banco ainda sem o arquivo 8: salva sem o valor total
+      const {p_total, ...semTotal} = args; ({data:id, error} = await sb.rpc('salvar_nota', semTotal));
+    } else if (error && /p_total|schema cache/i.test(error.message || '')) {
+      throw new Error('Para gravar o valor total, rode o arquivo 8-valor-total-nota.sql no Supabase.');
+    }
     if (error) throw error;
     toast(`NF ${d.numero.trim()} ${d.editId ? 'atualizada' : 'cadastrada'}${d.entrada ? ' e lançada no estoque' : ''}.`);
     if (d.arquivo) { try { await enviarAnexo(id, d.arquivo); } catch(e) { toast('A nota foi salva, mas o arquivo não foi anexado: ' + (e.message || 'erro ao enviar') + '. Tente anexar de novo pela lista.'); } }
@@ -914,7 +943,7 @@ async function nfDelete(id){
 }
 function nfEdit(id){
   const n = S.notas.find(x => x._id === id); if (!n) return;
-  S.nf = {editId:id, anexoNome:n.anexoNome||'', numero:n.numero||'', data:n.data||today(), fornecedor:n.fornecedor||'', obs:n.obs||'', entrada: n.lancadoEstoque || !(n.itens||[]).some(l => l.qtd != null) ? true : false,
+  S.nf = {editId:id, anexoNome:n.anexoNome||'', total: n.valorTotal != null ? String(n.valorTotal).replace('.', ',') : '', numero:n.numero||'', data:n.data||today(), fornecedor:n.fornecedor||'', obs:n.obs||'', entrada: n.lancadoEstoque || !(n.itens||[]).some(l => l.qtd != null) ? true : false,
     linhas:(n.itens||[]).map(l => ({ref: l.itemId && l.categoria ? (S.cats[l.categoria]?.itens?.[l.itemId]?.nome || l.nome) + ' — ' + CATNAME[l.categoria] : l.nome, qtd: l.qtd ?? '', vu: l.valorUnit ?? ''}))};
   if (!S.nf.linhas.length) S.nf.linhas = [{ref:'',qtd:'',vu:''}];
   render(); $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'});
@@ -1636,7 +1665,7 @@ async function carregar(){
   (cats.data||[]).forEach(c => S.cats[c.id] = {nome:c.nome, ultimaAtualizacao:c.ultima_atualizacao, itens:{}});
   (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; S.cats[i.categoria].itens[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
     minimo: i.minimo == null ? null : Number(i.minimo), obs:i.obs, atualizadoEm:i.atualizado_em, ultimoPreco: pm[i.id] == null ? null : Number(pm[i.id])}; });
-  S.notas = (notas.data||[]).map(n => ({_id:n.id, anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
+  S.notas = (notas.data||[]).map(n => ({_id:n.id, valorTotal: n.valor_total == null ? null : Number(n.valor_total), anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
