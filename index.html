@@ -176,6 +176,31 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
+/* BI */
+.bi-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.bi-filtros label.f{min-width:150px}
+.bi-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
+.kpi .delta{font-size:12px;font-weight:600}
+.delta.up{color:var(--crit)} .delta.down{color:var(--ok)} .delta.neu{color:var(--muted)}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.chart .vlabel{fill:var(--ink);font-size:11px;font-weight:600;font-family:var(--f-body)}
+.chart .bar{fill:var(--accent)}
+.chart .bar.dim{fill:var(--accent);opacity:.32}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .hit:hover + .bar,.chart g:hover .bar{opacity:1;filter:brightness(1.08)}
+.bi-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:980px){.bi-grid{grid-template-columns:minmax(0,1fr)}}
+.hbars{display:flex;flex-direction:column;gap:10px}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
+.hb .nm{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .vl{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hb .tr{grid-column:1/-1;height:10px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.hb .tr span{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}
+.hb .tr span.alt{background:var(--c-gasometria)}
+.bi-tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;padding:7px 10px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.2);max-width:260px;line-height:1.4}
+.bi-nota{font-size:12px;color:var(--muted);margin:0}
 .file-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .file-btn{position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .btn.sm{padding:4px 10px;font-size:12.5px}
@@ -263,6 +288,12 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
   .kpis-3 .eyebrow{font-size:10px;letter-spacing:.05em}
   .side-brand{grid-column:1;grid-row:1}
   .grid2{grid-template-columns:minmax(0,1fr)!important}
+  .bi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .bi-kpis .kpi b{font-size:19px}
+  .bi-filtros{width:100%}
+  .bi-filtros label.f{flex:1 1 130px;min-width:0}
+  .chart .axis{font-size:11px}
+  .chart .vlabel{font-size:11px}
   .kpi b{font-size:22px}
   .catrow{grid-template-columns:minmax(0,1fr)}
   .catrow > .row{justify-content:flex-start!important}
@@ -394,6 +425,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
       <a href="#itens"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Itens</span></a>
       <a href="#notas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-8"/><path d="M16 12h-8"/><path d="M13 16h-5"/></svg><span>Notas Fiscais</span></a>
       <a href="#precos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg><span>Preços</span></a>
+      <a href="#bi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg><span>BI</span></a>
       <a href="#usuarios"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Usuários</span></a>
       <a href="#auditoria"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Auditoria</span></a>
     </nav>
@@ -421,7 +453,7 @@ const CATS = [
   {id:'papelaria', nome:'Papelaria'},
 ];
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
-const ROUTES = ['painel','atualizar','notas','precos','itens','auditoria','usuarios'];
+const ROUTES = ['painel','atualizar','notas','precos','bi','itens','auditoria','usuarios'];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Faz tudo: lança, cadastra e exclui notas, mantém o cadastro de itens e gerencia usuários.'},
   operador: {nome:'Operador',      desc:'Lança a atualização semanal e consulta painel e itens. Não vê notas fiscais, preços nem valores, e não altera o cadastro de itens.'},
@@ -528,7 +560,7 @@ function route(){ const h = location.hash.slice(1); return ROUTES.includes(h) ? 
 // Operador não acessa notas fiscais, preços nem valores em R$
 function podeVer(area){
   if (area === 'auditoria' || area === 'usuarios') return perfilAtual() === 'admin';
-  return !(['notas','precos','financeiro'].includes(area) && perfilAtual() === 'operador');
+  return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
 }
 let pending = false;
 function render(){
@@ -539,7 +571,7 @@ function render(){
   if (!S.ready) return;
   document.querySelectorAll('#tabs a').forEach(a => { a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'); a.hidden = !podeVer(a.getAttribute('href').slice(1)); });
   const v = $('#view');
-  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, auditoria:vAuditoria, usuarios:vUsuarios};
+  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, bi:vBI, auditoria:vAuditoria, usuarios:vUsuarios};
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
@@ -551,7 +583,7 @@ function render(){
   resolveNames();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending) render(); }, 0));
-window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() === 'auditoria') audCarregar(); render(); heartbeat(); });
+window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() === 'auditoria') audCarregar(); if (route() === 'bi') biCarregarConsumo(); render(); heartbeat(); });
 
 function fillDatalists(){
   $('#dl-itens').innerHTML = allItems().map(i => `<option value="${esc(i.nome + ' — ' + CATNAME[i.cat])}"></option>`).join('');
@@ -868,6 +900,171 @@ function totaisNotaHtml(n){
   const dif = soma != null && Math.abs(soma - n.valorTotal) >= 0.01;
   return `<div style="font-size:13px">Valor total informado: <b>${fmtR(n.valorTotal)}</b>${soma != null ? ` · Soma dos itens: ${fmtR(soma)}` : ''}${dif ? ' <span class="pill warn">diferente da soma</span>' : ''}</div>`;
 }
+// ---------- BI ----------
+const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESES_LONGOS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function biDraft(){
+  if (!S.bi) {
+    const anos = [...new Set(S.notas.map(n => (n.data || '').slice(0,4)).filter(Boolean))].sort();
+    S.bi = {ano: anos.includes(today().slice(0,4)) || !anos.length ? today().slice(0,4) : anos[anos.length-1], mes:'', top:'gasto', precoTodos:false, tabelaMensal:false, consumo:null, consumoAno:null, carregando:false};
+  }
+  return S.bi;
+}
+async function biCarregarConsumo(){
+  if (!podeVer('bi') || !sb || !S.unidade) return;
+  const d = biDraft(); if (d.consumoAno === d.ano + '|' + S.unidade || d.carregando) return;
+  d.carregando = true;
+  const ini = `${d.ano}-01-01`, fim = `${Number(d.ano) + 1}-01-01`;
+  try {
+    const {data, error} = await sb.from('atualizacoes').select('*').eq('unidade_id', S.unidade).gte('data', ini).lt('data', fim).limit(5000);
+    if (error) throw error;
+    d.consumo = data || []; d.consumoAno = d.ano + '|' + S.unidade;
+  } catch(e) { d.consumo = []; }
+  d.carregando = false; if (route() === 'bi') render();
+}
+const fmtCompacto = v => v >= 1e6 ? 'R$ ' + (v/1e6).toLocaleString('pt-BR', {maximumFractionDigits:1}) + ' mi' : v >= 1e3 ? 'R$ ' + (v/1e3).toLocaleString('pt-BR', {maximumFractionDigits:1}) + ' mil' : fmtR(v);
+function noPeriodo(data, ano, mes){ return (data || '').startsWith(mes ? `${ano}-${String(mes).padStart(2,'0')}` : `${ano}`); }
+function periodoAnterior(ano, mes){
+  if (!mes) return {ano: String(Number(ano) - 1), mes: '', nome: String(Number(ano) - 1)};
+  const m = Number(mes) - 1;
+  return m < 1 ? {ano: String(Number(ano) - 1), mes: '12', nome: `Dez/${Number(ano) - 1}`} : {ano, mes: String(m), nome: `${MESES[m-1]}/${ano}`};
+}
+function niceMax(v){ if (v <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); const f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+function graficoMensal(vals, contagens, ano, mesSel){
+  const mob = window.innerWidth < 600;   // no celular, área menor = letras maiores
+  const W = mob ? 400 : 760, H = mob ? 230 : 250, L = mob ? 44 : 66, R = 6, T = 22, B = 30, pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(...vals, 0)), passo = pw / 12, bw = Math.min(34, passo * 0.56);
+  const ticks = [0, .25, .5, .75, 1].map(f => f * max);
+  const y = v => T + ph - (v / max) * ph;
+  let g = ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${esc(t === 0 ? '0' : fmtCompacto(t).replace(/R\$\s*/, ''))}</text>`).join('');
+  vals.forEach((v, i) => {
+    const x = L + passo * i + (passo - bw) / 2, h = Math.max(0, (v / max) * ph), top = T + ph - h, r = Math.min(4, h / 2, bw / 2);
+    const sel = !mesSel || Number(mesSel) === i + 1;
+    const path = h > 0 ? `M${x},${T + ph} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${T + ph} Z` : '';
+    const tip = `${MESES_LONGOS[i]} de ${ano}: ${fmtR(v)} · ${contagens[i]} nota${contagens[i] === 1 ? '' : 's'}`;
+    g += `<g data-tip="${esc(tip)}"><rect class="hit" x="${L + passo * i}" y="${T}" width="${passo}" height="${ph}"/>${path ? `<path class="bar${sel ? '' : ' dim'}" d="${path}"/>` : ''}
+      ${v > 0 && sel && (!mob || mesSel || v === Math.max(...vals)) ? `<text class="vlabel" x="${x + bw / 2}" y="${top - 6}" text-anchor="middle">${esc(fmtCompacto(v).replace(/R\$\s*/, ''))}</text>` : ''}
+      <text class="axis" x="${x + bw / 2}" y="${H - 10}" text-anchor="middle">${MESES[i]}</text></g>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto por mês em ${ano}">${g}</svg>`;
+}
+function barrasH(lista, fmt, alt){
+  const max = Math.max(1, ...lista.map(x => x.v));
+  return `<div class="hbars">${lista.map(x => `<div class="hb" data-tip="${esc(x.tip || (x.nome + ': ' + fmt(x.v)))}"><span class="nm" title="${esc(x.nome)}">${esc(x.nome)}</span><span class="vl">${esc(fmt(x.v))}${x.extra ? ` <span class="muted">${esc(x.extra)}</span>` : ''}</span><div class="tr"><span class="${alt ? 'alt' : ''}" style="width:${(x.v / max * 100).toFixed(1)}%"></span></div></div>`).join('')}</div>`;
+}
+function biCalcular(){
+  const d = biDraft(), ano = d.ano, mes = d.mes;
+  const notasP = S.notas.filter(n => noPeriodo(n.data, ano, mes));
+  const ant = periodoAnterior(ano, mes);
+  const notasA = S.notas.filter(n => noPeriodo(n.data, ant.ano, ant.mes));
+  const soma = l => l.reduce((s, n) => s + (notaTotal(n) || 0), 0);
+  const total = soma(notasP), totalAnt = soma(notasA);
+  const semValor = notasP.filter(n => notaTotal(n) == null).length;
+  // mensal do ano
+  const mensal = Array(12).fill(0), cont = Array(12).fill(0);
+  S.notas.filter(n => noPeriodo(n.data, ano, '')).forEach(n => { const m = Number(n.data.slice(5,7)) - 1; mensal[m] += notaTotal(n) || 0; cont[m]++; });
+  // fornecedores
+  const pf = {};
+  notasP.forEach(n => { const f = n.fornecedor || 'Sem fornecedor'; (pf[f] ??= {v:0, c:0}); pf[f].v += notaTotal(n) || 0; pf[f].c++; });
+  const forn = Object.entries(pf).map(([nome, x]) => ({nome, v:x.v, extra:`· ${x.c} NF · ${total ? Math.round(x.v / total * 100) : 0}%`, tip:`${nome}: ${fmtR(x.v)} em ${x.c} nota${x.c === 1 ? '' : 's'}`})).sort((a,b) => b.v - a.v);
+  // top insumos por gasto (itens com quantidade e valor)
+  const gi = {};
+  notasP.forEach(n => (n.itens || []).forEach(l => { if (l.qtd == null || l.valorUnit == null) return; const k = l.itemId || norm(l.nome); (gi[k] ??= {nome:l.nome, v:0, q:0}); gi[k].v += l.qtd * l.valorUnit; gi[k].q += l.qtd; }));
+  const topGasto = Object.values(gi).sort((a,b) => b.v - a.v).slice(0, 10).map(x => ({...x, extra:`· ${fmtN(x.q)} un.`}));
+  // top insumos por consumo (contagem semanal)
+  const ci = {};
+  (d.consumo || []).filter(a => (a.modo === 'consumo' || a.modo === 'contagem') && noPeriodo(a.data, ano, mes)).forEach(a => (a.linhas || []).forEach(l => {
+    if (!(l.consumo > 0)) return; (ci[l.id] ??= {nome:l.nome, v:0}); ci[l.id].v += Number(l.consumo); }));
+  const topConsumo = Object.entries(ci).map(([id, x]) => { const it = allItems().find(i => i.id === id); return {...x, extra: it?.unidade ? it.unidade : ''}; }).sort((a,b) => b.v - a.v).slice(0, 10);
+  // comparação de preços
+  const fimP = mes ? `${ano}-${String(mes).padStart(2,'0')}-31` : `${ano}-12-31`;
+  const pts = {};
+  S.notas.filter(n => (n.data || '') <= fimP).forEach(n => (n.itens || []).forEach(l => { if (l.valorUnit == null) return; const k = l.itemId || norm(l.nome); (pts[k] ??= {nome:l.nome, cat:l.categoria, p:[]}).p.push({data:n.data, v:Number(l.valorUnit), forn:n.fornecedor}); }));
+  const precos = [];
+  Object.values(pts).forEach(x => {
+    x.p.sort((a,b) => a.data.localeCompare(b.data));
+    const dentro = x.p.filter(p => noPeriodo(p.data, ano, mes)); if (!dentro.length) return;
+    const atual = dentro[dentro.length - 1];
+    const antes = x.p.filter(p => p.data < dentro[0].data);
+    const base = antes.length ? antes[antes.length - 1] : (dentro.length > 1 ? dentro[0] : null);
+    const vs = x.p.map(p => p.v);
+    precos.push({nome:x.nome, cat:x.cat, atual, base, varp: base && base.v ? (atual.v - base.v) / base.v * 100 : null, min:Math.min(...vs), max:Math.max(...vs), n:dentro.length,
+      forns:[...new Set(x.p.map(p => p.forn).filter(Boolean))]});
+  });
+  precos.sort((a,b) => (b.varp ?? -1e9) - (a.varp ?? -1e9) || a.nome.localeCompare(b.nome));
+  // estoque atual por categoria
+  const est = CATS.map(c => { const li = allItems().filter(i => i.cat === c.id); const st = li.map(i => status(i));
+    return {id:c.id, nome:c.nome, itens:li.length, valor:li.reduce((s,i) => s + (i.ultimoPreco && i.saldo > 0 ? i.ultimoPreco * i.saldo : 0), 0),
+      zer:st.filter(x => x === 'crit').length, rep:st.filter(x => x === 'warn').length, semPreco:li.filter(i => i.saldo > 0 && !i.ultimoPreco).length}; });
+  return {d, ano, mes, ant, notasP, total, totalAnt, semValor, mensal, cont, forn, topGasto, topConsumo, precos, est};
+}
+function vBI(){
+  const r = biCalcular(), d = r.d;
+  if (!d.consumo && !d.carregando) setTimeout(biCarregarConsumo, 0);
+  const anos = [...new Set(S.notas.map(n => (n.data || '').slice(0,4)).filter(Boolean).concat(today().slice(0,4), d.ano))].sort().reverse();
+  const periodo = r.mes ? `${MESES_LONGOS[Number(r.mes) - 1]} de ${r.ano}` : `${r.ano}`;
+  const delta = r.totalAnt ? (r.total - r.totalAnt) / r.totalAnt * 100 : null;
+  const deltaHtml = delta == null ? `<span class="delta neu">sem gasto em ${esc(r.ant.nome)}</span>` : `<span class="delta ${delta > 0.5 ? 'up' : delta < -0.5 ? 'down' : 'neu'}">${delta > 0 ? '▲ +' : delta < 0 ? '▼ ' : ''}${fmtN(Math.round(delta * 10) / 10)}% vs ${esc(r.ant.nome)}</span>`;
+  const forns = r.forn.length;
+  const valorEst = r.est.reduce((s, c) => s + c.valor, 0), zer = r.est.reduce((s, c) => s + c.zer, 0), rep = r.est.reduce((s, c) => s + c.rep, 0);
+  const ticket = r.notasP.length ? r.total / r.notasP.length : null;
+  const top = d.top === 'consumo' ? r.topConsumo : r.topGasto;
+  const precos = d.precoTodos ? r.precos : r.precos.slice(0, 15);
+  const tabelaMensal = d.tabelaMensal ? `<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Mês</th><th class="n">Gasto</th><th class="n">Notas</th></tr></thead><tbody>${r.mensal.map((v, i) => `<tr><td>${MESES_LONGOS[i]}</td><td class="n">${fmtR(v)}</td><td class="n">${r.cont[i]}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return `<div class="stack">
+    <div class="row spread"><div><div class="eyebrow">Indicadores · ${esc(unidadeAtual()?.nome || '')}</div><h2>BI</h2></div>
+      <div class="bi-filtros">
+        <label class="f">Ano<select id="bi-ano" data-bi="ano">${anos.map(a => `<option ${a === d.ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <label class="f">Mês<select id="bi-mes" data-bi="mes"><option value="">Ano inteiro</option>${MESES_LONGOS.map((m, i) => `<option value="${i + 1}" ${String(i + 1) === d.mes ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      </div></div>
+    <div class="kpis bi-kpis">
+      <div class="kpi"><span class="eyebrow">Total gasto · ${esc(periodo)}</span><b>${fmtR(r.total)}</b>${deltaHtml}</div>
+      <div class="kpi"><span class="eyebrow">Notas fiscais</span><b>${r.notasP.length}</b><small>${r.semValor ? `${r.semValor} sem valor total` : 'todas com valor'}</small></div>
+      <div class="kpi"><span class="eyebrow">Valor médio por nota</span><b>${ticket == null ? '—' : fmtR(ticket)}</b><small>${forns} fornecedor${forns === 1 ? '' : 'es'} no período</small></div>
+      <div class="kpi"><span class="eyebrow">Valor em estoque hoje</span><b>${fmtR(valorEst)}</b><small>${zer} zerados · ${rep} a repor</small></div>
+    </div>
+    <section class="panel stack" style="gap:8px">
+      <div class="row spread"><h3>Gasto por mês · ${esc(r.ano)}</h3><button class="ghost sm" data-act="biTabela">${d.tabelaMensal ? 'Ocultar tabela' : 'Ver em tabela'}</button></div>
+      ${r.mensal.some(v => v > 0) ? graficoMensal(r.mensal, r.cont, r.ano, r.mes) : `<div class="empty">Nenhuma nota com valor em ${esc(r.ano)}.</div>`}
+      ${tabelaMensal}
+      <p class="bi-nota">Soma do valor total de cada nota pela data de emissão. ${r.mes ? 'O mês escolhido fica em destaque.' : ''}</p>
+    </section>
+    <div class="bi-grid">
+      <section class="panel stack" style="gap:12px"><h3>Gasto por fornecedor · ${esc(periodo)}</h3>
+        ${r.forn.length ? barrasH(r.forn, fmtR) : `<div class="empty">Nenhuma nota no período.</div>`}</section>
+      <section class="panel stack" style="gap:12px"><h3>Estoque atual por categoria</h3>
+        ${barrasH(r.est.map(c => ({nome:c.nome, v:c.valor, extra:`· ${c.itens} itens`, tip:`${c.nome}: ${fmtR(c.valor)} em estoque · ${c.itens} itens · ${c.zer} zerados · ${c.rep} a repor${c.semPreco ? ` · ${c.semPreco} sem preço` : ''}`})), fmtR, true)}
+        <p class="bi-nota">Saldo atual × último preço pago. Itens sem preço não entram no valor. Este quadro não muda com o filtro.</p></section>
+    </div>
+    <section class="panel stack" style="gap:12px">
+      <div class="row spread"><h3>Top 10 insumos · ${esc(periodo)}</h3>
+        <div class="seg" role="group" aria-label="Ordenar por"><button data-act="biTop" data-modo="gasto" aria-pressed="${d.top === 'gasto'}">Por gasto (R$)</button><button data-act="biTop" data-modo="consumo" aria-pressed="${d.top === 'consumo'}">Por consumo</button></div></div>
+      ${top.length ? barrasH(top, d.top === 'consumo' ? (v => fmtN(v)) : fmtR, d.top === 'consumo')
+        : `<div class="empty">${d.top === 'consumo' ? (d.carregando ? 'Carregando as contagens…' : 'Nenhum consumo registrado nas contagens do período.') : 'Nenhum item com quantidade e valor nas notas do período.'}</div>`}
+      <p class="bi-nota">${d.top === 'consumo' ? 'Consumo calculado pelas contagens da Atualização de Estoque.' : 'Quantidade × valor unitário dos itens das notas.'}</p>
+    </section>
+    <section class="stack" style="gap:10px">
+      <div class="row spread"><h3>Comparação de preços · ${esc(periodo)} <span class="muted" style="font-weight:400">(${r.precos.length} itens)</span></h3>
+        ${r.precos.length > 15 ? `<button class="ghost sm" data-act="biPrecoTodos">${d.precoTodos ? 'Mostrar só os 15 primeiros' : 'Mostrar todos'}</button>` : ''}</div>
+      <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Último preço no período</th><th class="n">Preço anterior</th><th class="n">Variação</th><th class="n">Menor</th><th class="n">Maior</th><th>Fornecedores</th></tr></thead><tbody>
+        ${precos.map(x => `<tr><td>${esc(x.nome)}</td><td class="n"><b>${fmtR(x.atual.v)}</b> <span class="muted">${fmtD(x.atual.data).slice(0,5)}</span></td>
+          <td class="n">${x.base ? `${fmtR(x.base.v)} <span class="muted">${fmtD(x.base.data).slice(0,5)}</span>` : '—'}</td>
+          <td class="n" style="white-space:nowrap">${x.varp == null ? '—' : `<span class="${x.varp > 0.05 ? 'delta-neg' : x.varp < -0.05 ? 'delta-pos' : 'muted'}">${x.varp > 0.05 ? '▲ +' : x.varp < -0.05 ? '▼ ' : ''}${fmtN(Math.round(x.varp * 10) / 10)}%</span>`}</td>
+          <td class="n">${fmtR(x.min)}</td><td class="n">${fmtR(x.max)}</td><td>${esc(x.forns.join(', ') || '—')}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">Nenhuma compra com valor unitário no período.</td></tr>`}
+      </tbody></table></div>
+      <p class="bi-nota">Ordenado pela maior alta. “Preço anterior” é a última compra antes do período (ou a primeira dentro dele, quando houver mais de uma). Menor e maior consideram todo o histórico até o fim do período.</p>
+    </section>
+  </div>`;
+}
+// dica (tooltip) dos gráficos do BI
+(() => {
+  let tip = null;
+  const mostrar = (el, x, y) => { if (!tip) { tip = document.createElement('div'); tip.className = 'bi-tip'; document.body.appendChild(tip); } tip.textContent = el.dataset.tip; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x + 12)) + 'px'; tip.style.top = Math.max(8, y - h - 12) + 'px'; };
+  document.addEventListener('pointermove', e => { const el = e.target.closest?.('[data-tip]'); if (el && el.closest('#view')) mostrar(el, e.clientX, e.clientY); else if (tip) tip.hidden = true; });
+  document.addEventListener('pointerdown', e => { const el = e.target.closest?.('[data-tip]'); if (el && el.closest('#view')) mostrar(el, e.clientX, e.clientY); });
+  window.addEventListener('scroll', () => { if (tip) tip.hidden = true; }, {passive:true});
+})();
 function notasKpis(){
   const itens = allItems();
   const valor = itens.reduce((s,i) => s + (i.ultimoPreco && i.saldo > 0 ? i.ultimoPreco * i.saldo : 0), 0);
@@ -1080,6 +1277,9 @@ document.addEventListener('click', e => {
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
+    case 'biTop': biDraft().top = b.dataset.modo; break;
+    case 'biPrecoTodos': biDraft().precoTodos = !biDraft().precoTodos; break;
+    case 'biTabela': biDraft().tabelaMensal = !biDraft().tabelaMensal; break;
     case 'anexoAbrir': abrirAnexo(id); return;
     case 'anexoConfirm': S.anexoConfirm = id || null; break;
     case 'anexoRemover': removerAnexo(id); return;
@@ -1140,6 +1340,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.matches('[data-bi]')) { const d = biDraft(); d[t.dataset.bi] = t.value; t.blur(); if (t.dataset.bi === 'ano') biCarregarConsumo(); render(); return; }
   if (t.matches('[data-nf-file]')) {
     const f = t.files && t.files[0]; t.value = '';
     if (f) { const erro = validarArquivo(f); if (erro) { toast(erro); return; } S.nf.arquivo = f;
@@ -1367,7 +1568,7 @@ async function usrUpdate(u, patch, msg, unidades){
 const usrById = id => S.usuarios.find(u => u._id === id);
 
 // ---------- QUEM ESTÁ ONLINE ----------
-const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', notas:'Notas Fiscais', precos:'Preços', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
+const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
 const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
 let ultimoSinal = 0;
 async function heartbeat(forcar){
@@ -1430,8 +1631,8 @@ function labelTables(){
     }));
   });
 }
-const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', notas:'Notas', precos:'Preços', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
-const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','usuarios','auditoria'];
+const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
+const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','bi','usuarios','auditoria'];
 function abasVisiveis(){
   return ABA_ORDEM.map(k => document.querySelector(`#tabs a[href="#${k}"]`)).filter(a => a && !a.hidden)
     .map(a => ({k:a.getAttribute('href').slice(1), ic:a.querySelector('svg')?.outerHTML || ''}));
@@ -1635,7 +1836,7 @@ async function trocarUnidade(id){
   if (!S.unidades.some(u => u.id === id) || id === S.unidade) return;
   S.unidade = id; salvarUnidade(id);
   S.gen = (S.gen || 0) + 1;   // descarta carregamentos da unidade anterior
-  Object.assign(S, {ready:false, cats:{}, notas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null,
+  Object.assign(S, {ready:false, cats:{}, notas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
     itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, busy:false});
   $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
   pintarSeletores();
