@@ -191,6 +191,8 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+.cores{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.cor{position:relative;cursor:pointer}.cor input{position:absolute;opacity:0;inset:0;margin:0}
+.cor span{display:block;width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}.cor input:checked + span{box-shadow:0 0 0 2px var(--ink)}.cor input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 /* quantidade dentro dos filtros: "selo" legível no claro, no escuro e com o filtro selecionado */
 .chip .muted{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:600;
   background:var(--sunk);color:var(--muted);font-variant-numeric:tabular-nums}
@@ -517,6 +519,7 @@ tr.inativo td{color:var(--muted)}
 <datalist id="dl-forn"></datalist>
 <script>
 (() => {
+// categorias da unidade: vêm do banco (Cadastro › Categorias); estas são só o ponto de partida
 const CATS = [
   {id:'reagentes', nome:'Reagentes'},
   {id:'gasometria', nome:'Gasometria'},
@@ -525,24 +528,30 @@ const CATS = [
   {id:'papelaria', nome:'Papelaria'},
 ];
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
+const COR_PADRAO = {reagentes:'#7a5aa8', gasometria:'#2f8a58', coleta:'#c4402f', testes:'#c99512', papelaria:'#6b7885'};
+const CORES_CAT = ['#7a5aa8','#2f8a58','#c4402f','#c99512','#6b7885','#1f6fb2','#b23a8a','#0f8b8d','#a0522d','#5c6bc0'];
+function definirCategorias(lista){
+  CATS.splice(0, CATS.length, ...lista.map(c => ({id:c.id, nome:c.nome, cor:c.cor || null, ordem:c.ordem})));
+  Object.keys(CATNAME).forEach(k => delete CATNAME[k]); CATS.forEach(c => CATNAME[c.id] = c.nome);
+}
 const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','auditoria','cadastro'];
-const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedores','Fornecedores']];
+const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['categorias','Categorias'],['fornecedores','Fornecedores']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
   coordenador: {nome:'Coordenador', desc:'Acessa só as telas marcadas no cadastro dele (qualquer tela do sistema), cada uma com “Ver” ou “Ver e alterar”, nas unidades marcadas. Pode gerenciar usuários, mas não cria nem altera Administrador, não muda o próprio acesso e não dá a ninguém mais acesso do que tem.'},
   analista: {nome:'Analista',      desc:'Acessa só as telas marcadas no cadastro dele, cada uma com “Ver” ou “Ver e alterar”, e só nas unidades marcadas. Pode receber as funções da Solicitação de Material. Não acessa Usuários, Unidades, BI nem Auditoria.'},
 };
 const PERMS = {
-  admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
+  admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, categorias:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
   analista: {},
   coordenador: {},
 };
 // Analista: cada ação depende de a tela estar marcada com "alterar"
-const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores', unidades:'unidades', usuarios:'usuarios'};
+const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores', unidades:'unidades', categorias:'categorias', usuarios:'usuarios'};
 const POR_TELA = ['analista','coordenador'];   // perfis com acesso definido tela a tela
 const TELAS_ANALISTA = [['painel','Painel', false], ['atualizar','Atualização de Estoque', true], ['itens','Itens', true], ['pedidos','Solicitação de Material', true], ['notas','Notas Fiscais', true], ['precos','Preços', false], ['fornecedores','Cadastro › Fornecedores', true]];
 const TELAS_COORD = [['painel','Painel'], ['atualizar','Atualização de Estoque'], ['itens','Itens'], ['pedidos','Solicitação de Material'], ['notas','Notas Fiscais'], ['precos','Preços'],
-  ['bi','BI'], ['auditoria','Auditoria'], ['fornecedores','Cadastro › Fornecedores'], ['unidades','Cadastro › Unidades'], ['usuarios','Cadastro › Usuários']].map(([k, nm]) => [k, nm, true]);
+  ['bi','BI'], ['auditoria','Auditoria'], ['fornecedores','Cadastro › Fornecedores'], ['unidades','Cadastro › Unidades'], ['categorias','Cadastro › Categorias'], ['usuarios','Cadastro › Usuários']].map(([k, nm]) => [k, nm, true]);
 const listaTelas = perfil => perfil === 'coordenador' ? TELAS_COORD : TELAS_ANALISTA;
 const telasAnalista = () => (meuCadastro()?.telas) || {};
 // Linhas da tabela "O que pode fazer" na aba Usuários ('ver' vale para todos; 'verFin' para Administrador e Consulta)
@@ -559,6 +568,7 @@ const ACOES = [
   ['online', 'Ver quem está online e desconectar usuários'],
   ['fornecedores', 'Cadastrar, editar e desativar fornecedores'],
   ['unidades', 'Criar, renomear e desativar unidades'],
+  ['categorias', 'Criar, renomear, ordenar e excluir categorias'],
   ['usuarios', 'Cadastrar usuários e definir perfis, telas e unidades'],
   ['todasUnidades', 'Acessar todas as unidades (os demais, só as marcadas no cadastro)'],
 ];
@@ -588,7 +598,9 @@ const parseNum = v => {
 };
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60) || 'item';
 const norm = s => String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();
-const capDot = id => `<span class="cap" style="background:var(--c-${esc(id)})"></span>`;
+// cor da categoria: as 5 originais seguem o tema (claro/escuro); as novas usam a cor escolhida
+const corCat = id => { const c = CATS.find(x => x.id === id); return c?.cor && c.cor !== COR_PADRAO[id] ? c.cor : COR_PADRAO[id] ? `var(--c-${id})` : (c?.cor || 'var(--muted)'); };
+const capDot = id => `<span class="cap" style="background:${esc(corCat(id))}"></span>`;
 function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
 
 function allItems(){
@@ -654,7 +666,7 @@ function route(){
 const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
 function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; const vis = cadAbasVisiveis(); return vis.some(x => x[0] === a) ? a : (vis[0] || ['usuarios'])[0]; }
 function podeVer(area){
-  if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.usuarios); return !!t[area]; }
+  if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.categorias || t.usuarios); return !!t[area]; }
   if (area === 'auditoria' || area === 'usuarios' || area === 'cadastro' || area === 'bi') return perfilAtual() === 'admin';
   return true;
 }
@@ -789,7 +801,7 @@ function histItem(a, open){
 
 // ---------- ATUALIZAÇÃO SEMANAL ----------
 function updDraft(){
-  if (!S.upd) S.upd = {cat:'reagentes', data:today(), modo:'contagem', vals:{}, q:''};
+  if (!S.upd) S.upd = {cat:CATS[0]?.id || 'todos', data:today(), modo:'contagem', vals:{}, q:''};
   return S.upd;
 }
 function calcLine(it, v){
@@ -1628,7 +1640,7 @@ function vItens(){
       <label class="f">Fornecedor<input id="ie-forn" list="dl-forn" value="${esc(i?.fornecedor||'')}"></label>
       <label class="f">Estoque mínimo<input id="ie-min" inputmode="decimal" value="${esc(i?.minimo ?? '')}" placeholder="Ex.: 2"></label>
       <label class="f">Saldo${i ? ' (gera ajuste no histórico)' : ' inicial'}<input id="ie-saldo" inputmode="decimal" value="${esc(i?.saldo ?? 0)}"></label>
-      <label class="f">Categoria<select id="ie-cat">${CATS.map(x => `<option value="${x.id}" ${x.id===(i?.cat || (todos ? 'reagentes' : c))?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
+      <label class="f">Categoria<select id="ie-cat">${CATS.map(x => `<option value="${x.id}" ${x.id===(i?.cat || (todos ? CATS[0]?.id : c))?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <label class="f">Último preço (R$)<input id="ie-preco" inputmode="decimal" value="${esc(i?.ultimoPreco ?? '')}"></label>
       <label class="f" style="grid-column:1/-1">Observação<input id="ie-obs" value="${esc(i?.obs||'')}" placeholder="Validade, lote, uso…"></label>
     </div><div class="row" style="margin-top:12px"><button class="primary" data-act="itemSave" data-id="${esc(i?.id||'')}">${i ? 'Salvar item' : 'Adicionar item'}</button><button data-act="itemCancel">Cancelar</button><span id="ie-msg" class="delta-neg" role="alert"></span></div></td></tr>`;
@@ -1747,6 +1759,11 @@ document.addEventListener('click', e => {
     case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
+    case 'catEdit': S.catEdit = id || null; S.catConfirm = null; render(); if (id === '__nova') $('#ct-nome')?.focus(); return;
+    case 'catSalvar': catSalvar(id); return;
+    case 'catConfirm': S.catConfirm = id || null; break;
+    case 'catExcluir': catRpc('remover_categoria', {p_id:id}, 'Categoria excluída.'); return;
+    case 'catMover': catRpc('mover_categoria', {p_id:id, p_dir:Number(b.dataset.dir)}, null); return;
     case 'fornEdit': S.fornEdit = id || null; render(); if (id === '__novo') $('#fo-nome')?.focus(); return;
     case 'fornSalvar': fornSalvar(id); return;
     case 'fornAtivo': fornAtivo(id, b.getAttribute('aria-checked') !== 'true'); return;
@@ -1922,7 +1939,7 @@ function vUsuarios(){
   const admin = pode('usuarios');
   const p = perfilAtual();
   const matrix = `<div class="tablewrap"><table class="matrix"><thead><tr><th>O que pode fazer</th>${Object.values(PERFIS).map(x => `<th class="c" style="text-align:center">${esc(x.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
+    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && k !== 'categorias' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
       : k === 'ver' || k === 'verFin' || PERMS[pk][k] ? '<span class="yes" aria-label="Sim">✓</span>' : '<span class="no" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
@@ -1982,9 +1999,55 @@ function vUsuarios(){
 function vCadastro(){
   const a = cadAba();
   const abas = cadAbasVisiveis().map(([k, nm]) => `<a class="chip" href="#cadastro/${k}" aria-pressed="${a === k}"${a === k ? ' aria-current="page"' : ''}>${esc(nm)}</a>`).join('');
-  const corpo = a === 'unidades' ? unidadesAdminHtml() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
+  const corpo = a === 'unidades' ? unidadesAdminHtml() : a === 'categorias' ? vCategorias() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
   return `<div class="stack"><div><div class="eyebrow">Cadastro</div><h2>${esc(CAD_ABAS.find(x => x[0] === a)[1])}</h2></div>
     <nav class="chips cad-abas" aria-label="Cadastros">${abas}</nav>${corpo}</div>`;
+}
+// ---------- CATEGORIAS ----------
+function vCategorias(){
+  const pc = pode('categorias');
+  const cont = id => Object.keys(S.cats[id]?.itens || {}).length + Object.keys((S.inativos || {})[id] || {}).length;
+  const ed = S.catEdit;
+  const cores = (sel, nome) => `<div class="cores" role="radiogroup" aria-label="Cor">${CORES_CAT.map(c => `<label class="cor"><input type="radio" name="${nome}" value="${c}" ${c === sel ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}</div>`;
+  const form = (c) => `<tr class="detail"><td colspan="5"><div class="form">
+      <label class="f w2">Nome da categoria<input id="ct-nome" value="${esc(c?.nome || '')}" maxlength="60" autocomplete="off"></label>
+      <div class="f w2"><span>Cor</span>${cores(c?.cor || CORES_CAT[CATS.length % CORES_CAT.length], 'ct-cor')}</div></div>
+    <div id="ct-msg" class="delta-neg" role="alert" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="primary" data-act="catSalvar" data-id="${c ? esc(c.id) : ''}" ${S.busy ? 'disabled' : ''}>${c ? 'Salvar' : 'Criar categoria'}</button><button data-act="catEdit" data-id="">Cancelar</button></div></td></tr>`;
+  const rows = CATS.map((c, i) => {
+    const n = cont(c.id), conf = S.catConfirm === c.id;
+    return `<tr class="${ed === c.id ? 'aberta' : ''}"><td><span class="row" style="gap:8px">${capDot(c.id)}<b>${esc(c.nome)}</b></span></td><td class="n">${n}</td>
+      <td>${S.cats[c.id]?.ultimaAtualizacao ? fmtD(S.cats[c.id].ultimaAtualizacao) : '—'}</td>
+      <td style="white-space:nowrap">${pc ? `<button class="ghost sm" data-act="catMover" data-id="${esc(c.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.nome)}">▲</button><button class="ghost sm" data-act="catMover" data-id="${esc(c.id)}" data-dir="1" ${i === CATS.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.nome)}">▼</button>` : ''}</td>
+      <td style="white-space:nowrap">${!pc ? '' : conf ? `<span class="muted" style="font-size:12.5px">Excluir ${esc(c.nome)}?</span> <button class="danger sm" data-act="catExcluir" data-id="${esc(c.id)}">Sim, excluir</button><button class="sm" data-act="catConfirm" data-id="">Cancelar</button>`
+        : `<button class="ghost sm" data-act="catEdit" data-id="${esc(c.id)}">Editar</button>${n ? '' : `<button class="ghost sm" data-act="catConfirm" data-id="${esc(c.id)}" style="color:var(--crit)">Excluir</button>`}`}</td></tr>
+      ${ed === c.id ? form(c) : ''}`;
+  }).join('');
+  return `<section class="stack" style="gap:10px">
+    <div class="row spread"><h3>Categorias · ${esc(unidadeAtual()?.nome || '')} <span class="muted" style="font-weight:400">(${CATS.length})</span></h3>
+      ${pc ? '<button class="primary" data-act="catEdit" data-id="__nova">+ Nova categoria</button>' : ''}</div>
+    <div class="tablewrap"><table><thead><tr><th>Categoria</th><th class="n">Itens</th><th>Última contagem</th><th>Ordem</th><th></th></tr></thead>
+      <tbody>${ed === '__nova' ? form(null) : ''}${rows}</tbody></table></div>
+    <p class="muted" style="margin:0;font-size:12px">As categorias valem para a unidade selecionada no menu. A ordem é a mesma dos filtros em Painel, Itens, Atualização de Estoque, Preços e BI. Só dá para excluir categoria sem itens; para esvaziar, mude os itens de categoria em Itens › Editar.</p>
+  </section>`;
+}
+async function catSalvar(id){
+  if (!pode('categorias') || S.busy) return;
+  const nome = ($('#ct-nome')?.value || '').trim(), cor = document.querySelector('input[name="ct-cor"]:checked')?.value || null;
+  const msg = $('#ct-msg');
+  if (!nome) { if (msg) msg.textContent = 'Informe o nome da categoria.'; return; }
+  if (CATS.some(c => norm(c.nome) === norm(nome) && c.id !== id)) { if (msg) msg.textContent = `Já existe a categoria ${nome}.`; return; }
+  await catRpc('salvar_categoria', {p_id:id || null, p_nome:nome, p_cor:cor}, id ? 'Categoria atualizada.' : `Categoria ${nome} criada.`);
+}
+async function catRpc(fn, args, ok){
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc(fn, {p_unidade:S.unidade, ...args});
+    if (error) throw (/salvar_categoria|mover_categoria|remover_categoria|schema cache|function/i.test(error.message || '') ? new Error('Para o cadastro de categorias, rode o arquivo 22-cadastro-categorias.sql no Supabase.') : error);
+    if (ok) toast(ok); S.catEdit = null; S.catConfirm = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
 }
 // ---------- FORNECEDORES ----------
 const soDigitos = v => String(v || '').replace(/\D/g, '');
@@ -2508,6 +2571,11 @@ async function carregar(){
   const pm = {}; (precos.data||[]).forEach(p => pm[p.item_id] = p.ultimo_preco);
   S.cats = {};
   (cats.data||[]).forEach(c => S.cats[c.id] = {nome:c.nome, ultimaAtualizacao:c.ultima_atualizacao, itens:{}});
+  if ((cats.data||[]).length) definirCategorias(cats.data);
+  // filtros que apontavam para uma categoria que não existe mais (ou de outra unidade)
+  if (S.itensCat !== 'todos' && !S.cats[S.itensCat]) S.itensCat = 'todos';
+  if (S.upd && S.upd.cat !== 'todos' && !S.cats[S.upd.cat]) S.upd = null;
+  if (S.precoCat !== 'todas' && !S.cats[S.precoCat]) S.precoCat = 'todas';
   S.inativos = {};
   (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; (i.ativo === false ? (S.inativos[i.categoria] ??= {}) : S.cats[i.categoria].itens)[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
     minimo: i.minimo == null ? null : Number(i.minimo), obs:i.obs, atualizadoEm:i.atualizado_em, ultimoPreco: pm[i.id] == null ? null : Number(pm[i.id])}; });
