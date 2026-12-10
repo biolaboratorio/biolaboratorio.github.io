@@ -505,12 +505,10 @@ const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedore
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
   coordenador: {nome:'Coordenador', desc:'Acessa só as telas marcadas no cadastro dele (qualquer tela do sistema), cada uma com “Ver” ou “Ver e alterar”, nas unidades marcadas. Pode gerenciar usuários, mas não cria nem altera Administrador, não muda o próprio acesso e não dá a ninguém mais acesso do que tem.'},
-  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem), faz Solicitação de Material e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
   analista: {nome:'Analista',      desc:'Acessa só as telas marcadas no cadastro dele, cada uma com “Ver” ou “Ver e alterar”, e só nas unidades marcadas. Pode receber as funções da Solicitação de Material. Não acessa Usuários, Unidades, BI nem Auditoria.'},
 };
 const PERMS = {
   admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
-  operador: {lancar:1, pedir:1},
   analista: {},
   coordenador: {},
 };
@@ -630,11 +628,10 @@ function route(){
 // aba dentro de Cadastro: #cadastro/usuarios, #cadastro/unidades, #cadastro/fornecedores
 const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
 function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; const vis = cadAbasVisiveis(); return vis.some(x => x[0] === a) ? a : (vis[0] || ['usuarios'])[0]; }
-// Operador não acessa notas fiscais, preços nem valores em R$
 function podeVer(area){
   if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.usuarios); return !!t[area]; }
   if (area === 'auditoria' || area === 'usuarios' || area === 'cadastro' || area === 'bi') return perfilAtual() === 'admin';
-  return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
+  return true;
 }
 let pending = false;
 // Formulário com alterações ainda não salvas: as atualizações automáticas (a cada 30/60 s) não redesenham a tela,
@@ -1623,7 +1620,7 @@ document.addEventListener('click', e => {
     case 'audAba': audDraft().aba = b.dataset.aba; break;
     case 'audOpen': { const a = audDraft(); a.open = a.open === id ? null : id; break; }
     case 'audCsv': audCsv(); return;
-    case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
+    case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'analista';
       usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`, [...new Set([...unidadesDe(u._id), S.unidade])]); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
       { const fn = funcoesDe('ue-fn'); const novoPerfil = id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil; const tl = novoPerfil === 'analista' ? telasDe('ue-tl') : novoPerfil === 'coordenador' ? telasDe('ue-tc') : null;
@@ -1722,7 +1719,9 @@ async function salvarSenhaPropria(){
 // ---------- USUÁRIOS E PERFIS ----------
 // perfil Consulta foi removido: quem ainda estiver como Consulta no banco é tratado como Analista com "Ver" nas mesmas telas
 const TELAS_EX_CONSULTA = {painel:'ver', atualizar:'ver', itens:'ver', pedidos:'ver', notas:'ver', precos:'ver'};
-const comoAnalista = u => u.perfil === 'consulta' ? {...u, perfil:'analista', telas:{...TELAS_EX_CONSULTA}} : u;
+const TELAS_EX_OPERADOR = {painel:'ver', atualizar:'alterar', itens:'ver', pedidos:'alterar'};
+const comoAnalista = u => u.perfil === 'consulta' ? {...u, perfil:'analista', telas:{...TELAS_EX_CONSULTA}}
+  : u.perfil === 'operador' ? {...u, perfil:'analista', telas:{...TELAS_EX_OPERADOR}} : u;
 function meuCadastro(){ return S.usuarios.find(u => u._id === S.uid) || null; }
 function perfilAtual(){
   const u = meuCadastro();
@@ -1761,7 +1760,7 @@ function vUsuarios(){
   const p = perfilAtual();
   const matrix = `<div class="tablewrap"><table class="matrix"><thead><tr><th>O que pode fazer</th>${Object.values(PERFIS).map(x => `<th class="c" style="text-align:center">${esc(x.nome)}</th>`).join('')}</tr></thead><tbody>
     ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
-      : k === 'ver' || (k === 'verFin' && pk !== 'operador') || PERMS[pk][k] ? '<span class="yes" aria-label="Sim">✓</span>' : '<span class="no" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
+      : k === 'ver' || k === 'verFin' || PERMS[pk][k] ? '<span class="yes" aria-label="Sim">✓</span>' : '<span class="no" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
@@ -1779,7 +1778,7 @@ function vUsuarios(){
 
   const pendHtml = pend.length ? `<section class="panel stack" style="gap:10px;border-color:var(--warn)"><h3>Aguardando liberação <span class="muted" style="font-weight:400">(${pend.length})</span></h3>
     <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Conta criada</th><th>Perfil</th><th></th></tr></thead><tbody>
-    ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'operador')}<div class="muted" style="font-size:12px;margin-top:4px">Unidade: ${esc(unidadeAtual()?.nome || '')}</div></td>
+    ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'analista')}<div class="muted" style="font-size:12px;margin-top:4px">Unidade: ${esc(unidadeAtual()?.nome || '')}</div></td>
       <td style="white-space:nowrap">${!admin ? '' : S.usrConfirm === u._id ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Recusar e apagar</button> <button class="sm" data-act="usrConfirm" data-id="">Cancelar</button>` :
       `<button class="primary sm" data-act="usrLiberar" data-id="${esc(u._id)}">Liberar acesso</button> <button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Recusar</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>` : '';
@@ -1812,7 +1811,7 @@ function vUsuarios(){
   return `<div class="stack">${head}${onlineHtml()}${pendHtml}
     ${admin ? novoUsuarioHtml(selPerfil) : ''}
     <section class="stack" style="gap:10px">
-      <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores${cont('coordenador') ? ` · ${cont('coordenador')} coordenador${cont('coordenador') === 1 ? '' : 'es'}` : ''}${cont('analista') ? ` · ${cont('analista')} analista${cont('analista') === 1 ? '' : 's'}` : ''})</span></h3>
+      <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm.${cont('coordenador') ? ` · ${cont('coordenador')} coordenador${cont('coordenador') === 1 ? '' : 'es'}` : ''}${cont('analista') ? ` · ${cont('analista')} analista${cont('analista') === 1 ? '' : 's'}` : ''})</span></h3>
       <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Unidades</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
     </section>${perfisCard}</div>`;
@@ -1984,12 +1983,12 @@ function novoUsuarioHtml(selPerfil){
       <label class="f w2">Nome completo<input id="nu-nome" value="${esc(n.nome||'')}" autocomplete="off"></label>
       <label class="f">Usuário (login)<input id="nu-usuario" value="${esc(n.usuario||'')}" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="ex.: maria.silva"></label>
       <label class="f">Senha provisória (mín. 6)<input id="nu-senha" type="text" value="${esc(n.senha||'')}" autocomplete="off"></label>
-      <label class="f">Perfil${selPerfil('nu-perfil', n.perfil || 'operador')}</label>
+      <label class="f">Perfil${selPerfil('nu-perfil', n.perfil || 'analista')}</label>
       <label class="f">Cargo / função<input id="nu-cargo" value="${esc(n.cargo||'')}" placeholder="Ex.: Técnico"></label>
       <label class="f w2">Setor / turno<input id="nu-setor" value="${esc(n.setor||'')}" placeholder="Ex.: Hematologia · noturno"></label>
       ${unidadesCheck('nu-un', n.unidades || [S.unidade])}
-      ${telasCheck('nu-tl', n.telas, n.perfil || 'operador', 'analista')}
-      ${telasCheck('nu-tc', n.telas, n.perfil || 'operador', 'coordenador')}
+      ${telasCheck('nu-tl', n.telas, n.perfil || 'analista', 'analista')}
+      ${telasCheck('nu-tc', n.telas, n.perfil || 'analista', 'coordenador')}
       ${funcoesCheck('nu-fn', {podeAutorizar:n.fnAut, podeFornecedor:n.fnForn})}
     </div>
     <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
@@ -1999,7 +1998,7 @@ function novoUsuarioHtml(selPerfil){
 async function usrCriar(){
   if (!pode('usuarios') || S.busy) return;
   const g = id => ($(id)?.value || '').trim();
-  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, telas: telasDe(g('#nu-perfil') === 'coordenador' ? 'nu-tc' : 'nu-tl')};
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'analista', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, telas: telasDe(g('#nu-perfil') === 'coordenador' ? 'nu-tc' : 'nu-tl')};
   S.novoUsr = n;
   if (!n.nome) return toast('Informe o nome.');
   if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
