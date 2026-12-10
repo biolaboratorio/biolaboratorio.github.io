@@ -137,7 +137,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .empty{padding:28px;text-align:center;color:var(--muted)}
 .delta-neg{color:var(--crit)} .delta-pos{color:var(--ok)}
 .lines td{padding:6px 8px}
-.lines td:first-child{width:60%}
+.lines td:first-child{width:40%}
+.lines input.lote{width:110px}
+.lines input.validade{width:150px}
 .lines input{width:100%}
 .lines input.qty{width:96px}
 .hist li{padding-block:8px;border-top:1px solid var(--line);list-style:none}
@@ -662,6 +664,7 @@ function vPainel(){
       <div class="kpi crit"><span class="eyebrow">Zerados</span><b>${zer}</b><small>saldo igual a zero</small></div>
       <div class="kpi warn"><span class="eyebrow">Repor</span><b>${rep}</b><small>no mínimo ou &lt; 1 semana de uso</small></div>
     </div>
+    ${validadesHtml()}
     <section class="panel"><div class="row spread" style="margin-bottom:4px"><h3>Por categoria</h3>
         <div class="legend"><span><i style="background:var(--ok)"></i>OK</span><span><i style="background:var(--warn)"></i>Repor</span><span><i style="background:var(--crit)"></i>Zerado</span></div></div>${catRows}</section>
     <section class="stack" style="gap:10px">
@@ -670,6 +673,29 @@ function vPainel(){
       <tbody>${attn.length ? attn.map(i => `<tr><td>${esc(i.nome)}</td><td><span class="row" style="gap:6px">${capDot(i.cat)}${esc(CATNAME[i.cat])}</span></td><td class="n">${fmtN(i.saldo)} <span class="muted">${esc(i.unidade||'')}</span></td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">—</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${esc(i.fornecedor||'—')}</td><td>${pill(i.st)}</td></tr>`).join('') : `<tr><td colspan="7" class="empty">Nada pendente nesta categoria.</td></tr>`}</tbody></table></div>
     </section>
   </div>`;
+}
+// Alerta de validade: lotes vencidos (até 90 dias atrás) ou que vencem nos próximos 90 dias, de itens com saldo
+function diasAte(iso){ const [a,m,d] = iso.split('-').map(Number); const [ha,hm,hd] = today().split('-').map(Number); return Math.round((Date.UTC(a,m-1,d) - Date.UTC(ha,hm-1,hd)) / 864e5); }
+function validadesHtml(){
+  if (!Array.isArray(S.validades)) return '';
+  const itens = {}; allItems().forEach(i => itens[i.id] = i);
+  const lotes = S.validades.filter(v => itens[v.item_id] && Number(itens[v.item_id].saldo) > 0)
+    .map(v => ({...v, dias: diasAte(v.validade), it: itens[v.item_id]}))
+    .filter(v => S.valFiltro === 'todos' || !S.valFiltro ? true : S.valFiltro === 'vencidos' ? v.dias < 0 : v.dias >= 0 && v.dias <= 30);
+  const todos = S.validades.filter(v => itens[v.item_id] && Number(itens[v.item_id].saldo) > 0).map(v => diasAte(v.validade));
+  const venc = todos.filter(d => d < 0).length, ate30 = todos.filter(d => d >= 0 && d <= 30).length, ate90 = todos.filter(d => d > 30).length;
+  const sit = d => d < 0 ? `<span class="pill crit">Vencido há ${-d} dia${d === -1 ? '' : 's'}</span>` : d === 0 ? '<span class="pill crit">Vence hoje</span>'
+    : d <= 30 ? `<span class="pill warn">Vence em ${d} dia${d === 1 ? '' : 's'}</span>` : `<span class="pill neu">Vence em ${d} dias</span>`;
+  const chip = (id, nm, n) => `<button class="chip" data-act="valFiltro" data-cat="${id}" aria-pressed="${(S.valFiltro || 'todos') === id}">${nm} <span class="muted">${n}</span></button>`;
+  return `<section class="stack" style="gap:10px">
+    <div class="row spread"><h3>Validade dos lotes <span class="muted" style="font-weight:400">(próximos 90 dias)</span></h3>
+      <div class="chips">${chip('todos','Todos', todos.length)}${chip('vencidos','Vencidos', venc)}${chip('30','Até 30 dias', ate30)}</div></div>
+    ${todos.length ? `<div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th>Lote</th><th>Validade</th><th class="n">Saldo atual</th><th>Situação</th></tr></thead><tbody>
+      ${lotes.map(v => `<tr><td>${esc(v.nome)}</td><td><span class="row" style="gap:6px">${capDot(v.categoria)}${esc(CATNAME[v.categoria] || '')}</span></td><td class="num">${esc(v.lote)}</td><td class="num">${fmtD(v.validade)}</td><td class="n">${fmtN(v.it.saldo)} <span class="muted">${esc(v.it.unidade || '')}</span></td><td>${sit(v.dias)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">Nenhum lote neste filtro.</td></tr>`}
+      </tbody></table></div>
+      <p class="muted" style="margin:0;font-size:12px">Somente alerta, com base no lote e na validade informados nas notas fiscais. Aparecem os itens que ainda têm saldo; o estoque não é alterado.${ate90 ? ` ${ate90} lote${ate90 === 1 ? '' : 's'} vence${ate90 === 1 ? '' : 'm'} entre 31 e 90 dias.` : ''}</p>`
+    : `<div class="panel empty">Nenhum lote vencido ou vencendo nos próximos 90 dias. Informe o lote e a validade ao lançar as notas fiscais para acompanhar aqui.</div>`}
+  </section>`;
 }
 const MODO = {consumo:'Consumo semanal', contagem:'Contagem física', ajuste:'Ajuste de saldo', nf:'Entrada por NF', estorno:'Estorno de NF'};
 function histItem(a, open){
@@ -777,7 +803,7 @@ async function updSave(){
   } catch(e) { S.busy = false; dbErr(e); refreshUpdTotals(); }
 }
 // ---------- NOTAS FISCAIS ----------
-function nfDraft(){ if (!S.nf) S.nf = {editId:null, numero:'', data:today(), fornecedor:'', obs:'', total:'', entrada:true, linhas:[{ref:'',qtd:'',vu:''}]}; return S.nf; }
+function nfDraft(){ if (!S.nf) S.nf = {editId:null, numero:'', data:today(), fornecedor:'', obs:'', total:'', entrada:true, linhas:[{ref:'',qtd:'',vu:'',lote:'',val:''}]}; return S.nf; }
 function lookupRef(ref){
   const r = norm(ref).trim(); if (!r) return null;
   for (const i of allItems()) if (norm(i.nome + ' — ' + CATNAME[i.cat]) === r || norm(i.nome) === r) return i;
@@ -801,6 +827,8 @@ function vNotas(){
     const sub = (q && vu) ? q*vu : null; if (sub) tot += sub;
     return `<tr><td style="min-width:240px"><input list="dl-itens" id="nf-ref-${i}" data-nf="ref" data-i="${i}" value="${esc(l.ref)}" placeholder="Digite e escolha o item" aria-label="Item ${i+1}">
       <div style="font-size:11.5px;margin-top:2px" class="${it?'muted':'delta-neg'}">${l.ref ? (it ? `${esc(CATNAME[it.cat])} · saldo ${fmtN(it.saldo)}` : 'Item fora do cadastro: será registrado só na nota, sem entrada no estoque') : '&nbsp;'}</div></td>
+      <td><input class="lote" id="nf-lote-${i}" data-nf="lote" data-i="${i}" value="${esc(l.lote || '')}" maxlength="40" placeholder="Lote" aria-label="Lote ${i+1}"></td>
+      <td><input class="validade" type="date" id="nf-val-${i}" data-nf="val" data-i="${i}" value="${esc(l.val || '')}" aria-label="Validade ${i+1}"></td>
       <td><input class="qty" id="nf-qtd-${i}" data-nf="qtd" data-i="${i}" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade ${i+1}"></td>
       <td><input class="qty" style="width:120px" id="nf-vu-${i}" data-nf="vu" data-i="${i}" inputmode="decimal" value="${esc(l.vu)}" placeholder="0,00" aria-label="Valor unitário ${i+1}"></td>
       <td class="n" data-sub="${i}">${fmtR(sub)}</td>
@@ -816,8 +844,8 @@ function vNotas(){
       ${n.obs ? `<div class="muted">${esc(n.obs)}</div>` : ''}
       ${totaisNotaHtml(n)}
       ${anexoHtml(n)}
-      <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Subtotal</th></tr></thead><tbody>
-      ${(n.itens||[]).map(l => `<tr><td>${esc(l.nome)}${l.itemId ? '' : ' <span class="pill neu">fora do cadastro</span>'}</td><td class="n">${fmtN(l.qtd)}</td><td class="n">${fmtR(l.valorUnit)}</td><td class="n">${l.qtd!=null&&l.valorUnit!=null?fmtR(l.qtd*l.valorUnit):'—'}</td></tr>`).join('')}
+      <div class="tablewrap"><table><thead><tr><th>Item</th><th>Lote</th><th>Validade</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Subtotal</th></tr></thead><tbody>
+      ${(n.itens||[]).map(l => `<tr><td>${esc(l.nome)}${l.itemId ? '' : ' <span class="pill neu">fora do cadastro</span>'}</td><td>${esc(l.lote || '—')}</td><td>${l.validade ? fmtD(l.validade) : '—'}</td><td class="n">${fmtN(l.qtd)}</td><td class="n">${fmtR(l.valorUnit)}</td><td class="n">${l.qtd!=null&&l.valorUnit!=null?fmtR(l.qtd*l.valorUnit):'—'}</td></tr>`).join('')}
       </tbody></table></div>
       ${pode('notas') && !n.excluidaEm ? `<div class="row">${conf ? `<div class="stack exc-box" style="gap:8px;flex:1"><label class="f">Motivo da exclusão da NF ${esc(n.numero)} (obrigatório)
           <textarea id="nf-motivo" data-motivo="1" rows="2" maxlength="500" placeholder="Ex.: nota lançada em duplicidade; nota cancelada pelo fornecedor…">${esc(S.nfMotivo || '')}</textarea></label>
@@ -846,8 +874,8 @@ function vNotas(){
         <label class="f">Valor total da NF (R$)<input id="nf-total-inf" data-nf="total" inputmode="decimal" value="${esc(d.total)}" placeholder="0,00" required aria-required="true"></label>
         <label class="f w3">Observação<input id="nf-obs" data-nf="obs" value="${esc(d.obs)}" placeholder="Opcional: pedido, boleto, vencimento…"></label>
       </div>
-      <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
-        <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td></td><td class="n"><b>Soma dos itens</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
+      <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th>Lote</th><th>Validade</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
+        <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td class="hide-m"></td><td class="hide-m"></td><td></td><td class="n"><b>Soma dos itens</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
       <div id="nf-confere" class="nf-confere" aria-live="polite">${confereHtml(d, tot)}</div>
       <div class="row spread"><label class="row" style="gap:8px"><input type="checkbox" id="nf-entrada" data-nf="entrada" ${d.entrada?'checked':''}> Dar entrada das quantidades no estoque e atualizar o último preço</label>
         <button class="primary" data-act="nfSave" ${S.busy?'disabled':''}>${d.editId ? 'Salvar alterações' : 'Cadastrar nota'}</button></div>
@@ -1152,7 +1180,10 @@ async function nfSave(){
     if ((q != null && (isNaN(q) || q < 0)) || (vu != null && (isNaN(vu) || vu < 0))) { msg.textContent = `Confira a quantidade e o valor de “${l.ref}”.`; return; }
     if (q == null || !(q > 0) || vu == null) { msg.textContent = `Informe a quantidade e o valor unitário de “${l.ref.trim()}”: o subtotal de cada item entra na conferência com o valor total da NF.`; return; }
     const it = lookupRef(l.ref);
-    itens.push({itemId: it?.id || null, categoria: it?.cat || null, nome: it?.nome || l.ref.trim().toUpperCase(), qtd:q, valorUnit:vu});
+    const lote = (l.lote || '').trim().slice(0, 40), validade = (l.val || '').trim();
+    if (validade && !/^\d{4}-\d{2}-\d{2}$/.test(validade)) { msg.textContent = `Confira a validade de “${l.ref.trim()}”.`; return; }
+    if (validade && validade < d.data) { msg.textContent = `A validade de “${l.ref.trim()}” (${fmtD(validade)}) é anterior à data de emissão da nota. Confira.`; return; }
+    itens.push({itemId: it?.id || null, categoria: it?.cat || null, nome: it?.nome || l.ref.trim().toUpperCase(), qtd:q, valorUnit:vu, ...(lote ? {lote} : {}), ...(validade ? {validade} : {})});
   }
   if (!itens.length) { msg.textContent = 'Adicione pelo menos um item à nota.'; return; }
   const totalInf = parseNum(d.total);
@@ -1199,8 +1230,8 @@ async function nfDelete(id){
 function nfEdit(id){
   const n = S.notas.find(x => x._id === id); if (!n) return;
   S.nf = {editId:id, anexoNome:n.anexoNome||'', total: n.valorTotal != null ? String(n.valorTotal).replace('.', ',') : '', numero:n.numero||'', data:n.data||today(), fornecedor:n.fornecedor||'', obs:n.obs||'', entrada: n.lancadoEstoque || !(n.itens||[]).some(l => l.qtd != null) ? true : false,
-    linhas:(n.itens||[]).map(l => ({ref: l.itemId && l.categoria ? (S.cats[l.categoria]?.itens?.[l.itemId]?.nome || l.nome) + ' — ' + CATNAME[l.categoria] : l.nome, qtd: l.qtd ?? '', vu: l.valorUnit ?? ''}))};
-  if (!S.nf.linhas.length) S.nf.linhas = [{ref:'',qtd:'',vu:''}];
+    linhas:(n.itens||[]).map(l => ({ref: l.itemId && l.categoria ? (S.cats[l.categoria]?.itens?.[l.itemId]?.nome || l.nome) + ' — ' + CATNAME[l.categoria] : l.nome, qtd: l.qtd ?? '', vu: l.valorUnit ?? '', lote: l.lote || '', val: l.validade || ''}))};
+  if (!S.nf.linhas.length) S.nf.linhas = [{ref:'',qtd:'',vu:'',lote:'',val:''}];
   render(); $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
@@ -1323,12 +1354,13 @@ document.addEventListener('click', e => {
     
     case 'updClear': S.upd.vals = {}; break;
     case 'updSave': updSave(); return;
-    case 'nfAddLine': S.nf.linhas.push({ref:'',qtd:'',vu:''}); render(); $(`#nf-ref-${S.nf.linhas.length-1}`)?.focus(); return;
-    case 'nfDelLine': S.nf.linhas.splice(+b.dataset.i, 1); if (!S.nf.linhas.length) S.nf.linhas.push({ref:'',qtd:'',vu:''}); break;
+    case 'nfAddLine': S.nf.linhas.push({ref:'',qtd:'',vu:'',lote:'',val:''}); render(); $(`#nf-ref-${S.nf.linhas.length-1}`)?.focus(); return;
+    case 'nfDelLine': S.nf.linhas.splice(+b.dataset.i, 1); if (!S.nf.linhas.length) S.nf.linhas.push({ref:'',qtd:'',vu:'',lote:'',val:''}); break;
     case 'nfSave': nfSave(); return;
     case 'nfNew': S.nf = null; break;
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
     case 'nfConfirm': S.nfConfirm = id || null; S.nfMotivo = ''; break;
+    case 'valFiltro': S.valFiltro = b.dataset.cat; break;
     case 'nfSoExcluidas': S.nfSoExcluidas = !S.nfSoExcluidas; S.nfOpen = null; S.nfConfirm = null; break;
     case 'nfDelete': nfDelete(id); return;
     case 'nfEdit': nfEdit(id); return;
@@ -1946,6 +1978,8 @@ async function carregar(){
   // notas excluídas ficam guardadas, fora de totais, preços e BI; só aparecem com a chave "Exibir só excluídas"
   S.notasExcluidas = S.notas.filter(n => n.excluidaEm); S.notas = S.notas.filter(n => !n.excluidaEm);
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
+  // lotes vencidos ou perto de vencer (só alerta; precisa do arquivo 13 no banco)
+  try { const v = await sb.rpc('validades', {p_unidade:S.unidade, p_dias:90}); S.validades = v.error ? null : (v.data || []); } catch(e) { S.validades = null; }
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
   S.atual = (atual.data||[]).map(a => {
