@@ -186,6 +186,7 @@ tr.inativo td{color:var(--muted)}
 .motivo-exc{background:var(--crit-soft);color:var(--ink);border-left:4px solid var(--crit);border-radius:8px;padding:10px 12px;font-size:13.5px;display:grid;gap:4px}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
+.nf-confere{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;margin-top:-4px}
 .exc-box textarea{width:100%;min-height:64px;resize:vertical;font:inherit}
 .switch{position:relative;width:42px;height:24px;min-height:0!important;padding:0!important;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none;transition:background .15s}
 .switch .knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
@@ -842,11 +843,12 @@ function vNotas(){
             <span class="muted anexo-nome">${d.arquivo ? esc(d.arquivo.name) + ' · ' + tamanho(d.arquivo.size) + ' (será anexado ao salvar)' : d.anexoNome ? 'Anexado: ' + esc(d.anexoNome) : 'Nenhum arquivo escolhido'}</span>
             ${d.arquivo ? '<button type="button" class="ghost sm" data-act="nfArquivoLimpar">Tirar</button>' : ''}
           </div></div>
-        <label class="f">Valor total da NF (R$)<input id="nf-total-inf" data-nf="total" inputmode="decimal" value="${esc(d.total)}" placeholder="Opcional"></label>
+        <label class="f">Valor total da NF (R$)<input id="nf-total-inf" data-nf="total" inputmode="decimal" value="${esc(d.total)}" placeholder="0,00" required aria-required="true"></label>
         <label class="f w3">Observação<input id="nf-obs" data-nf="obs" value="${esc(d.obs)}" placeholder="Opcional: pedido, boleto, vencimento…"></label>
       </div>
       <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
         <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td></td><td class="n"><b>Soma dos itens</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
+      <div id="nf-confere" class="nf-confere" aria-live="polite">${confereHtml(d, tot)}</div>
       <div class="row spread"><label class="row" style="gap:8px"><input type="checkbox" id="nf-entrada" data-nf="entrada" ${d.entrada?'checked':''}> Dar entrada das quantidades no estoque e atualizar o último preço</label>
         <button class="primary" data-act="nfSave" ${S.busy?'disabled':''}>${d.editId ? 'Salvar alterações' : 'Cadastrar nota'}</button></div>
       <div id="nf-msg" class="delta-neg" role="alert"></div>
@@ -1126,6 +1128,16 @@ function nfTotalsRefresh(){
   let tot = 0;
   S.nf.linhas.forEach((l,i) => { const q = parseNum(l.qtd), vu = parseNum(l.vu); const sub = (q && vu) ? q*vu : null; if (sub) tot += sub; const c = document.querySelector(`[data-sub="${i}"]`); if (c) c.textContent = fmtR(sub); });
   const t = $('#nf-total'); if (t) t.textContent = fmtR(tot);
+  const c = $('#nf-confere'); if (c) c.innerHTML = confereHtml(S.nf, tot);
+}
+// Valor total da NF x soma dos subtotais: precisam ser iguais (ao centavo) para cadastrar
+const centavos = v => Math.round(v * 100);
+function confereHtml(d, soma){
+  const inf = parseNum(d.total);
+  if (inf == null || isNaN(inf)) return `<span class="muted">Informe o valor total da NF: ele precisa ser igual à soma dos itens.</span>`;
+  const dif = centavos(inf) - centavos(soma || 0);
+  if (!dif) return `<span class="pill ok">✓ Confere</span> <span>Valor total da NF igual à soma dos itens (${fmtR(inf)}).</span>`;
+  return `<span class="pill crit">Não confere</span> <span>Valor total da NF ${fmtR(inf)} · soma dos itens ${fmtR(soma || 0)} · diferença de <b>${fmtR(Math.abs(dif) / 100)}</b> ${dif > 0 ? 'a menos nos itens' : 'a mais nos itens'}.</span>`;
 }
 async function nfSave(){
   if (!pode('notas')) return;
@@ -1138,20 +1150,24 @@ async function nfSave(){
     const q = parseNum(l.qtd), vu = parseNum(l.vu);
     if (!l.ref.trim()) { msg.textContent = 'Há uma linha com quantidade mas sem item.'; return; }
     if ((q != null && (isNaN(q) || q < 0)) || (vu != null && (isNaN(vu) || vu < 0))) { msg.textContent = `Confira a quantidade e o valor de “${l.ref}”.`; return; }
+    if (q == null || !(q > 0) || vu == null) { msg.textContent = `Informe a quantidade e o valor unitário de “${l.ref.trim()}”: o subtotal de cada item entra na conferência com o valor total da NF.`; return; }
     const it = lookupRef(l.ref);
     itens.push({itemId: it?.id || null, categoria: it?.cat || null, nome: it?.nome || l.ref.trim().toUpperCase(), qtd:q, valorUnit:vu});
   }
   if (!itens.length) { msg.textContent = 'Adicione pelo menos um item à nota.'; return; }
   const totalInf = parseNum(d.total);
-  if (totalInf != null && (isNaN(totalInf) || totalInf < 0)) { msg.textContent = 'Confira o valor total da NF (use, por exemplo, 1234,56).'; return; }
+  if (totalInf == null) { msg.textContent = 'Informe o valor total da NF (campo obrigatório).'; $('#nf-total-inf')?.focus(); return; }
+  if (isNaN(totalInf) || totalInf < 0) { msg.textContent = 'Confira o valor total da NF (use, por exemplo, 1234,56).'; $('#nf-total-inf')?.focus(); return; }
+  const somaLinhas = itens.reduce((s, l) => s + l.qtd * l.valorUnit, 0);
+  if (centavos(totalInf) !== centavos(somaLinhas)) {
+    msg.textContent = `A nota não foi ${d.editId ? 'salva' : 'cadastrada'}: o valor total da NF (${fmtR(totalInf)}) é diferente da soma dos itens (${fmtR(somaLinhas)}). Diferença de ${fmtR(Math.abs(centavos(totalInf) - centavos(somaLinhas)) / 100)}. Confira as quantidades, os valores unitários e o valor total.`;
+    return;
+  }
   msg.textContent = ''; S.busy = true; render();
   try {
     const args = {p_unidade:S.unidade, p_id:d.editId, p_numero:d.numero.trim(), p_data:d.data, p_fornecedor:d.fornecedor.trim(), p_obs:d.obs.trim(), p_itens:itens, p_lancar:!!d.entrada, p_total:totalInf};
     let {data:id, error} = await sb.rpc('salvar_nota', args);
-    if (error && /p_total|function|schema cache/i.test(error.message || '') && totalInf == null) {
-      // banco ainda sem o arquivo 8: salva sem o valor total
-      const {p_total, ...semTotal} = args; ({data:id, error} = await sb.rpc('salvar_nota', semTotal));
-    } else if (error && /p_total|schema cache/i.test(error.message || '')) {
+    if (error && /p_total|schema cache/i.test(error.message || '')) {
       throw new Error('Para gravar o valor total, rode o arquivo 8-valor-total-nota.sql no Supabase.');
     }
     if (error) throw error;
@@ -1382,9 +1398,9 @@ document.addEventListener('input', e => {
     tr.querySelector('[data-upd="val"]').classList.toggle('bad', !!c?.erro);
     refreshUpdTotals();
   } else if (t.dataset.nf) {
-    const k = t.dataset.nf;
+    const k = t.dataset.nf; const nm = $('#nf-msg'); if (nm && nm.textContent) nm.textContent = '';
     if (t.dataset.i != null) { S.nf.linhas[+t.dataset.i][k] = t.value; if (k !== 'ref') nfTotalsRefresh(); }
-    else if (k === 'entrada') S.nf.entrada = t.checked; else S.nf[k] = t.value;
+    else if (k === 'entrada') S.nf.entrada = t.checked; else { S.nf[k] = t.value; if (k === 'total') nfTotalsRefresh(); }
   } else if (t.dataset.motivo) { S.nfMotivo = t.value; const m = $('#nf-motivo-msg'); if (m) m.textContent = '';
   } else if (t.dataset.nff) {
     S.nfFiltro[t.dataset.nff] = t.value; if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#nf-f-q');
