@@ -899,8 +899,7 @@ function pedPassos(p){
   return `<ol class="passos" style="grid-template-columns:repeat(${ps.length},minmax(0,1fr))">${ps.join('')}</ol>`;
 }
 function vPedidos(){
-  const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Material</h2>
-    <p class="muted" style="margin:6px 0 0;max-width:80ch">1. Solicitado → 2. Autorizado → 3. Pedido ao fornecedor. ${pode('notas') ? 'Depois da etapa 3, lance a nota fiscal direto do pedido.' : ''}</p></div>`;
+  const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Material</h2></div>`;
   if (!Array.isArray(S.pedidos)) return `<div class="stack">${head}<div class="panel empty">A Solicitação de Material ainda não está ativada no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 15-solicitacao-pedido.sql no Supabase.' : 'Avise o Administrador.'}</div></div>`;
   const d = pedDraft();
   const minhas = [];
