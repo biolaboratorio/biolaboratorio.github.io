@@ -1470,14 +1470,18 @@ function priceHistory(){
 function vPrecos(){
   const h = priceHistory();
   const q = norm(S.precoQ);
-  let list = Object.entries(h).map(([k,v]) => {
+  let base = Object.entries(h).map(([k,v]) => {
     const it = v.itemId ? S.cats[v.cat]?.itens?.[v.itemId] : null;
     const ult = v.pts[0], ant = v.pts.find(p => p.v !== ult.v) || null;
     const varp = ant && ant.v ? (ult.v - ant.v) / ant.v * 100 : null;
     return {k, nome: it?.nome || v.nome, cat:v.cat, ult, ant, varp, n:v.pts.length, pts:v.pts};
-  }).filter(r => (!q || norm(r.nome).includes(q)) && (S.precoCat === 'todas' || r.cat === S.precoCat)).sort((a,b) => a.nome.localeCompare(b.nome));
+  });
+  // quantidade de itens com preço em cada filtro (respeita a busca)
+  base = base.filter(r => !q || norm(r.nome).includes(q));
+  const qtd = id => id === 'todas' ? base.length : base.filter(r => r.cat === id).length;
+  let list = base.filter(r => S.precoCat === 'todas' || r.cat === S.precoCat).sort((a,b) => a.nome.localeCompare(b.nome));
   const subiram = list.filter(r => r.varp > 0).length;
-  const chips = [['todas','Todas']].concat(CATS.map(c => [c.id, c.nome])).map(([id,nm]) => `<button class="chip" data-act="precoCat" data-cat="${id}" aria-pressed="${S.precoCat===id}">${id!=='todas'?capDot(id):''}${esc(nm)}</button>`).join('');
+  const chips = [['todas','Todos']].concat(CATS.map(c => [c.id, c.nome])).map(([id,nm]) => `<button class="chip" data-act="precoCat" data-cat="${id}" aria-pressed="${S.precoCat===id}">${id!=='todas'?capDot(id):''}${esc(nm)} <span class="muted">${qtd(id)}</span></button>`).join('');
   const rows = list.map(r => `<tr class="click${S.precoOpen === r.k ? ' aberta' : ''}" data-act="precoToggle" data-id="${esc(r.k)}" aria-expanded="${S.precoOpen === r.k}"><td>${esc(r.nome)}</td><td>${r.cat ? `<span class="row" style="gap:6px">${capDot(r.cat)}${esc(CATNAME[r.cat])}</span>` : '<span class="muted">Fora do cadastro</span>'}</td><td>${esc(r.ult.forn||'—')}</td>
     <td class="n"><b>${fmtR(r.ult.v)}</b></td><td class="n">${fmtD(r.ult.data)}</td><td class="n">${r.ant ? fmtR(r.ant.v) : '—'}</td>
     <td class="n">${r.varp == null ? '<span class="muted">—</span>' : `<span class="${r.varp>0?'delta-neg':'delta-pos'}">${r.varp>0?'▲ +':'▼ '}${fmtN(r.varp)}%</span>`}</td><td class="n">${r.n}</td></tr>
