@@ -177,6 +177,14 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
 tr.inativo td{color:var(--muted)}
+.switch{position:relative;width:42px;height:24px;min-height:0!important;padding:0!important;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none;transition:background .15s}
+.switch .knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch[aria-checked="true"]{background:var(--ok)}
+.switch[aria-checked="true"] .knob{transform:translateX(18px)}
+.switch:disabled{opacity:.5;cursor:wait}
+.switch-label{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.switch,.switch .knob{transition:none}}
+@media (max-width:860px){.switch{width:50px;height:30px}.switch .knob{width:24px;height:24px}.switch[aria-checked="true"] .knob{transform:translateX(20px)}}
 /* BI */
 .bi-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .bi-filtros label.f{min-width:150px}
@@ -1191,9 +1199,13 @@ function vPrecos(){
 function vItens(){
   const c = S.itensCat; const cat = S.cats[c];
   const q = norm(S.itensQ);
-  const itens = Object.entries(cat?.itens||{}).map(([id,it]) => ({...it, id, cat:c})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
-  const chips = CATS.map(x => `<button class="chip" data-act="itensCat" data-cat="${x.id}" aria-pressed="${c===x.id}">${capDot(x.id)}${esc(x.nome)} <span class="muted">${Object.keys(S.cats[x.id]?.itens||{}).length}</span></button>`).join('');
-  const inativos = Object.entries((S.inativos || {})[c] || {}).map(([id,it]) => ({...it, id, cat:c})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
+  const so = !!S.itensSoInativos;   // chave "Exibir só desativados"
+  const fonte = so ? ((S.inativos || {})[c] || {}) : (cat?.itens || {});
+  const itens = Object.entries(fonte).map(([id,it]) => ({...it, id, cat:c, inativo:so})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
+  const qtd = x => Object.keys(so ? ((S.inativos || {})[x] || {}) : (S.cats[x]?.itens || {})).length;
+  const chips = CATS.map(x => `<button class="chip" data-act="itensCat" data-cat="${x.id}" aria-pressed="${c===x.id}">${capDot(x.id)}${esc(x.nome)} <span class="muted">${qtd(x.id)}</span></button>`).join('');
+  const totalInativos = Object.values(S.inativos || {}).reduce((s, o) => s + Object.keys(o).length, 0);
+  const chave = (id, ligado, rotulo, act, extra='') => `<button type="button" class="switch" role="switch" aria-checked="${ligado}" data-act="${act}" ${id ? `data-id="${esc(id)}"` : ''} aria-label="${esc(rotulo)}" title="${esc(rotulo)}" ${S.busy ? 'disabled' : ''}><span class="knob"></span></button>${extra}`;
   const ed = S.itemEdit;
   const editRow = (i) => `<tr class="detail"><td colspan="8"><div class="form">
       <label class="f w2">Nome<input id="ie-nome" value="${esc(i?.nome||'')}"></label>
@@ -1207,25 +1219,20 @@ function vItens(){
     </div><div class="row" style="margin-top:12px"><button class="primary" data-act="itemSave" data-id="${esc(i?.id||'')}">${i ? 'Salvar item' : 'Adicionar item'}</button><button data-act="itemCancel">Cancelar</button><span id="ie-msg" class="delta-neg" role="alert"></span></div></td></tr>`;
   const rows = itens.map(i => {
     const st = status(i);
-    const conf = S.itemConfirm === i.id;
-    return `<tr><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${pill(st)}</td>
-      <td style="white-space:nowrap">${pode('itens') ? (conf ? `<span class="muted" style="font-size:12.5px">Desativar? Sai do painel, da contagem e das notas; o histórico fica guardado.</span> <button class="danger sm" data-act="itemDesativar" data-id="${esc(i.id)}">Sim, desativar</button> <button class="sm" data-act="itemConfirm" data-id="">Cancelar</button>` : `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button><button class="ghost sm" data-act="itemConfirm" data-id="${esc(i.id)}" style="color:var(--crit)">Desativar</button>`) : ''}</td></tr>
+    return `<tr class="${i.inativo ? 'inativo' : ''}"><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${i.inativo ? '<span class="pill neu">Desativado</span>' : pill(st)}</td>
+      <td style="white-space:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${pode('itens') && !i.inativo ? `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button>` : ''}
+        ${pode('itens') ? chave(i.id, !i.inativo, (i.inativo ? 'Ativar ' : 'Desativar ') + i.nome, 'itemLiga') : ''}</span></td></tr>
       ${ed === i.id ? editRow(i) : ''}`;
   }).join('');
   return `<div class="stack">
     <div class="row spread"><div><div class="eyebrow">Cadastro</div><h2>Itens</h2></div>${pode('itens') ? `<button class="primary" data-act="itemNew">+ Novo item</button>` : ''}</div>
     <p class="muted" style="margin:0;max-width:72ch">Defina o estoque mínimo de cada item para o painel avisar quando repor. A cobertura é o saldo dividido pelo consumo médio das últimas atualizações semanais.</p>
-    <div class="row spread"><div class="chips">${chips}</div><input id="itens-q" type="search" data-itens="q" placeholder="Buscar item" value="${esc(S.itensQ)}" aria-label="Buscar item"></div>
-    <div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Situação</th><th></th></tr></thead>
-      <tbody>${ed === '__novo' ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">Nenhum item ativo nesta categoria.</td></tr>`}</tbody></table></div>
-    ${inativos.length ? `<section class="stack" style="gap:10px">
-      <div class="row spread"><h3>Itens desativados <span class="muted" style="font-weight:400">(${inativos.length})</span></h3>
-        <button class="ghost sm" data-act="itensInativos">${S.itensMostrarInativos ? 'Ocultar' : 'Mostrar'}</button></div>
-      ${S.itensMostrarInativos ? `<div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th>Situação</th><th></th></tr></thead><tbody>
-        ${inativos.map(i => `<tr class="inativo"><td>${esc(i.nome)}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td><span class="pill neu">Desativado</span></td>
-          <td style="white-space:nowrap">${pode('itens') ? `<button class="sm" data-act="itemReativar" data-id="${esc(i.id)}">Reativar</button>` : ''}</td></tr>`).join('')}
-      </tbody></table></div>` : ''}
-    </section>` : ''}
+    <div class="row spread"><div class="chips">${chips}</div>
+      <div class="row" style="gap:14px"><label class="switch-label">${chave('', so, 'Exibir só os itens desativados', 'itensSoInativos')}<span>Exibir só desativados <span class="muted">(${totalInativos})</span></span></label>
+      <input id="itens-q" type="search" data-itens="q" placeholder="Buscar item" value="${esc(S.itensQ)}" aria-label="Buscar item"></div></div>
+    ${so ? `<div class="notice">Mostrando só os itens <b>desativados</b>. Ligue a chave do item para ele voltar ao Painel, à contagem e às notas.</div>` : ''}
+    <div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Situação</th><th>Ativo</th></tr></thead>
+      <tbody>${ed === '__novo' && !so ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">${so ? 'Nenhum item desativado nesta categoria.' : 'Nenhum item ativo nesta categoria.'}</td></tr>`}</tbody></table></div>
   </div>`;
 }
 async function itemSave(id){
@@ -1250,11 +1257,11 @@ async function itemSave(id){
 async function itemAtivar(id, ativo){
   if (!pode('itens') || S.busy) return;
   const nome = (S.cats[S.itensCat]?.itens?.[id] || (S.inativos?.[S.itensCat] || {})[id])?.nome || 'Item';
-  S.busy = true;
+  S.busy = true; render();
   try {
     const {error} = await sb.rpc('ativar_item', {p_unidade:S.unidade, p_id:id, p_ativo:ativo});
     if (error) throw (/ativar_item|schema cache|function/i.test(error.message || '') ? new Error('Para desativar itens, rode o arquivo 10-desativar-itens.sql no Supabase.') : error);
-    toast(ativo ? `${nome} reativado.` : `${nome} desativado. Ele aparece em “Itens desativados”, no fim da lista.`);
+    toast(ativo ? `${nome} ativado de novo.` : `${nome} desativado. Para ver ou reativar, ligue “Exibir só desativados”.`);
     await carregar();
   } catch(e) { dbErr(e); }
   S.itemConfirm = null; S.busy = false; render();
@@ -1287,9 +1294,8 @@ document.addEventListener('click', e => {
     case 'itemCancel': S.itemEdit = null; break;
     case 'itemSave': itemSave(id || null); return;
     case 'itemConfirm': S.itemConfirm = id || null; break;
-    case 'itemDesativar': itemAtivar(id, false); return;
-    case 'itemReativar': itemAtivar(id, true); return;
-    case 'itensInativos': S.itensMostrarInativos = !S.itensMostrarInativos; break;
+    case 'itemLiga': itemAtivar(id, b.getAttribute('aria-checked') !== 'true'); return;
+    case 'itensSoInativos': S.itensSoInativos = !S.itensSoInativos; S.itemEdit = null; break;
     case 'recarregar': if (!S.uid || $('#app').hidden) { iniciarSessao(); return; } carregar().then(render, dbErr); return;
     case 'sair': S.maisAberto = false; renderBottomNav(); sair(); return;
     case 'senhaPropria': S.maisAberto = false; renderBottomNav(); S.minhaSenha = !S.minhaSenha; renderSenhaPropria(); if (S.minhaSenha) window.scrollTo(0,0); return;
