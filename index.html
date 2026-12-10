@@ -630,10 +630,22 @@ function podeVer(area){
   return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
 }
 let pending = false;
+// Formulário com alterações ainda não salvas: as atualizações automáticas (a cada 30/60 s) não redesenham a tela,
+// para não apagar o que está sendo digitado nem "engolir" o clique em Salvar.
+let sujo = false;
+function marcarSujo(e){ const t = e.target; if (t.closest && t.closest('#view') && t.type !== 'search' && t.type !== 'file' && !t.matches('[data-nff],[data-bi]')) sujo = true; }
+document.addEventListener('input', marcarSujo, true);
+document.addEventListener('change', marcarSujo, true);
+function renderFundo(){
+  const ae = document.activeElement;
+  const editando = ae && $('#view')?.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
+  if (sujo || editando) { renderMe(); renderBottomNav(); return; }   // redesenha depois, na próxima ação do usuário
+  render();
+}
 function render(){
   const ae = document.activeElement;
   if (ae && $('#view').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) { pending = true; return; }
-  pending = false;
+  pending = false; sujo = false;
   const r = route();
   if (!S.ready) return;
   document.querySelectorAll('#tabs a').forEach(a => { a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'); a.hidden = !podeVer(a.getAttribute('href').slice(1)); });
@@ -2399,12 +2411,12 @@ async function boot(){
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') mostrar('auth'); });
   await iniciarSessao();
   // atualiza sozinho a cada minuto enquanto a página estiver aberta
-  setInterval(async () => { if (document.hidden || !S.ready || S.busy) return; try { await carregar(); render(); } catch(e) {} }, 60000);
+  setInterval(async () => { if (document.hidden || !S.ready || S.busy) return; try { await carregar(); renderFundo(); } catch(e) {} }, 60000);
   // sinal de presença a cada 30 s; o administrador também atualiza a lista de quem está online
   setInterval(async () => {
     if (!S.ready || !S.uid) return;
     heartbeat(true);
-    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'cadastro' && cadAba() === 'usuarios') render(); }
+    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'cadastro' && cadAba() === 'usuarios') renderFundo(); }
   }, 30000);
 }
 render();
