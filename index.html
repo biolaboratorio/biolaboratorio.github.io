@@ -183,6 +183,10 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
 tr.inativo td{color:var(--muted)}
+.motivo-exc{background:var(--crit-soft);color:var(--ink);border-left:4px solid var(--crit);border-radius:8px;padding:10px 12px;font-size:13.5px;display:grid;gap:4px}
+.sw-linha{}
+@media (max-width:860px){.sw-linha{flex-basis:100%}}
+.exc-box textarea{width:100%;min-height:64px;resize:vertical;font:inherit}
 .switch{position:relative;width:42px;height:24px;min-height:0!important;padding:0!important;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none;transition:background .15s}
 .switch .knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .switch[aria-checked="true"]{background:var(--ok)}
@@ -490,7 +494,7 @@ const ACOES = [
   ['lancar', 'Lançar a Atualização de Estoque (contagem)'],
   ['verFin', 'Ver Notas Fiscais, Preços e valores em R$, e abrir os anexos'],
   ['notas', 'Cadastrar e editar notas fiscais e anexar arquivos'],
-  ['excluirNota', 'Excluir notas fiscais'],
+  ['excluirNota', 'Excluir notas fiscais (com motivo; a nota fica guardada)'],
   ['itens', 'Cadastrar, editar, desativar e reativar itens'],
   ['bi', 'Ver o BI (gastos, fornecedores, top 10 e preços)'],
   ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
@@ -781,10 +785,12 @@ function lookupRef(ref){
 function vNotas(){
   const d = nfDraft();
   const f = S.nfFiltro;
-  const meses = [...new Set(S.notas.map(n => (n.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
-  const forns = [...new Set(S.notas.map(n => n.fornecedor).filter(Boolean))].sort();
+  const soExc = !!S.nfSoExcluidas;
+  const base = soExc ? (S.notasExcluidas || []) : S.notas;
+  const meses = [...new Set(base.map(n => (n.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  const forns = [...new Set(base.map(n => n.fornecedor).filter(Boolean))].sort();
   const q = norm(f.q);
-  const lista = S.notas.filter(n => (!f.forn || n.fornecedor === f.forn) && (!f.mes || (n.data||'').startsWith(f.mes)) &&
+  const lista = base.filter(n => (!f.forn || n.fornecedor === f.forn) && (!f.mes || (n.data||'').startsWith(f.mes)) &&
     (!q || norm(n.numero).includes(q) || (n.itens||[]).some(l => norm(l.nome).includes(q))))
     .sort((a,b) => (b.data||'').localeCompare(a.data||''));
   const totalLista = lista.reduce((s,n) => s + (notaTotal(n)||0), 0);
@@ -803,15 +809,20 @@ function vNotas(){
   const rows = lista.map(n => {
     const t = notaTotal(n); const open = S.nfOpen === n._id;
     const conf = S.nfConfirm === n._id;
-    return `<tr class="click${open ? ' aberta' : ''}" data-act="nfToggle" data-id="${esc(n._id)}" aria-expanded="${open}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
+    return `<tr class="click${open ? ' aberta' : ''}" data-act="nfToggle" data-id="${esc(n._id)}" aria-expanded="${open}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.excluidaEm ? `<span class="pill crit">Excluída</span><div class="muted" style="font-size:12px;margin-top:3px">${fmtD(dataLocal(n.excluidaEm))}${nameOf(n.excluidaPor) ? ' · ' + esc(nameOf(n.excluidaPor)) : ''}</div>` : n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
     ${open ? `<tr class="detail"><td colspan="7"><div class="stack" style="gap:10px">
+      ${n.excluidaEm ? `<div class="motivo-exc"><div><b>Nota excluída</b> em ${fmtD(dataLocal(n.excluidaEm))} às ${fmtH(n.excluidaEm)}${nameOf(n.excluidaPor) ? ' por ' + esc(nameOf(n.excluidaPor)) : ''}${n.lancadoEstoque ? ' · as quantidades foram retiradas do estoque' : ''}.</div><div><b>Motivo:</b> ${esc(n.motivoExclusao || '—')}</div></div>` : ''}
       ${n.obs ? `<div class="muted">${esc(n.obs)}</div>` : ''}
       ${totaisNotaHtml(n)}
       ${anexoHtml(n)}
       <div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Subtotal</th></tr></thead><tbody>
       ${(n.itens||[]).map(l => `<tr><td>${esc(l.nome)}${l.itemId ? '' : ' <span class="pill neu">fora do cadastro</span>'}</td><td class="n">${fmtN(l.qtd)}</td><td class="n">${fmtR(l.valorUnit)}</td><td class="n">${l.qtd!=null&&l.valorUnit!=null?fmtR(l.qtd*l.valorUnit):'—'}</td></tr>`).join('')}
       </tbody></table></div>
-      ${pode('notas') ? `<div class="row">${conf ? `<span>Excluir a NF ${esc(n.numero)}?${n.lancadoEstoque?' As quantidades lançadas serão retiradas do estoque.':''}</span><button class="danger sm" data-act="nfDelete" data-id="${esc(n._id)}">Sim, excluir</button><button class="sm" data-act="nfConfirm" data-id="">Cancelar</button>` :
+      ${pode('notas') && !n.excluidaEm ? `<div class="row">${conf ? `<div class="stack exc-box" style="gap:8px;flex:1"><label class="f">Motivo da exclusão da NF ${esc(n.numero)} (obrigatório)
+          <textarea id="nf-motivo" data-motivo="1" rows="2" maxlength="500" placeholder="Ex.: nota lançada em duplicidade; nota cancelada pelo fornecedor…">${esc(S.nfMotivo || '')}</textarea></label>
+          <div class="muted" style="font-size:12.5px">A nota não é apagada: fica oculta, guardada com o motivo, e pode ser vista em “Exibir só excluídas”.${n.lancadoEstoque ? ' As quantidades lançadas serão retiradas do estoque.' : ''}</div>
+          <div id="nf-motivo-msg" class="delta-neg" role="alert"></div>
+          <div class="row"><button class="danger sm" data-act="nfDelete" data-id="${esc(n._id)}" ${S.busy ? 'disabled' : ''}>Excluir nota</button><button class="sm" data-act="nfConfirm" data-id="">Cancelar</button></div></div>` :
       `<button class="sm" data-act="nfEdit" data-id="${esc(n._id)}">Editar nota</button>${pode('excluirNota') ? `<button class="danger sm" data-act="nfConfirm" data-id="${esc(n._id)}">Excluir</button>` : ''}`}</div>` : ''}
     </div></td></tr>` : ''}`;
   }).join('');
@@ -841,14 +852,15 @@ function vNotas(){
       <div id="nf-msg" class="delta-neg" role="alert"></div>
     </section>` : ''}
     <section class="stack" style="gap:10px">
-      <div class="row spread"><h3>Notas cadastradas <span class="muted" style="font-weight:400">(${lista.length} · ${fmtR(totalLista)})</span></h3>
+      <div class="row spread"><h3>${soExc ? 'Notas excluídas' : 'Notas cadastradas'} <span class="muted" style="font-weight:400">(${lista.length} · ${fmtR(totalLista)})</span></h3>
         <div class="row">
+          <label class="switch-label sw-linha"><button type="button" class="switch" role="switch" aria-checked="${soExc}" data-act="nfSoExcluidas" aria-label="Exibir só as notas excluídas"><span class="knob"></span></button><span>Exibir só excluídas <span class="muted">(${(S.notasExcluidas || []).length})</span></span></label>
           <select id="nf-f-forn" data-nff="forn" aria-label="Filtrar fornecedor"><option value="">Todos os fornecedores</option>${forns.map(x => `<option ${f.forn===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
           <select id="nf-f-mes" data-nff="mes" aria-label="Filtrar mês"><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${f.mes===m?'selected':''}>${m.slice(5)}/${m.slice(0,4)}</option>`).join('')}</select>
           <input id="nf-f-q" type="search" data-nff="q" placeholder="NF ou item" value="${esc(f.q)}" aria-label="Buscar nota">
         </div></div>
-      <div class="tablewrap"><table><thead><tr><th>Data</th><th>NF</th><th>Fornecedor</th><th class="n">Itens</th><th class="n">Total</th><th>Estoque</th><th>Anexo</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhuma nota com esses filtros.</td></tr>`}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Data</th><th>NF</th><th>Fornecedor</th><th class="n">Itens</th><th class="n">Total</th><th>${soExc ? 'Situação' : 'Estoque'}</th><th>Anexo</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7" class="empty">${soExc ? 'Nenhuma nota excluída' + (f.forn || f.mes || f.q ? ' com esses filtros' : '') + '.' : 'Nenhuma nota com esses filtros.'}</td></tr>`}</tbody></table></div>
     </section>
   </div>`;
 }
@@ -889,7 +901,7 @@ async function anexarNaLista(notaId, f){
   S.busy = false; render();
 }
 async function abrirAnexo(notaId){
-  const n = S.notas.find(x => x._id === notaId); if (!n?.anexoPath) return;
+  const n = S.notas.concat(S.notasExcluidas || []).find(x => x._id === notaId); if (!n?.anexoPath) return;
   const janela = window.open('', '_blank');   // abre já no clique, para o navegador não bloquear
   const ehXml = /xml/.test(n.anexoTipo || '') || /\.xml$/i.test(n.anexoPath);
   const {data, error} = await sb.storage.from(BUCKET_NF).createSignedUrl(n.anexoPath, 120, ehXml ? {download: n.anexoNome || true} : undefined);
@@ -909,7 +921,7 @@ async function removerAnexo(notaId){
 }
 function anexoHtml(n){
   const CLIP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>';
-  const admin = pode('notas');
+  const admin = pode('notas') && !n.excluidaEm;
   const escolher = (rotulo) => `<label class="btn sm file-btn">${CLIP}<span>${rotulo}</span><input type="file" data-anexo-nota="${esc(n._id)}" accept="application/pdf,image/*,.xml,text/xml" class="file-hidden"></label>`;
   if (!n.anexoPath) return `<div class="anexo-box"><span class="muted">Nenhum arquivo da nota anexado.</span>${admin ? escolher('Anexar arquivo') : ''}</div>`;
   const conf = S.anexoConfirm === n._id;
@@ -1152,12 +1164,18 @@ async function nfSave(){
 }
 async function nfDelete(id){
   if (!pode('excluirNota')) return;
-  const n = S.notas.find(x => x._id === id); if (!n) return;
+  const n = S.notas.find(x => x._id === id); if (!n || S.busy) return;
+  const motivo = ($('#nf-motivo')?.value ?? S.nfMotivo ?? '').trim();
+  if (motivo.length < 5) {
+    const m = $('#nf-motivo-msg'); if (m) m.textContent = 'Escreva o motivo da exclusão (pelo menos 5 letras).';
+    $('#nf-motivo')?.focus(); return;
+  }
   S.busy = true;
   try {
-    if (n.anexoPath) { try { await sb.storage.from(BUCKET_NF).remove([n.anexoPath]); } catch(e) {} }
-    const {error} = await sb.rpc('excluir_nota', {p_unidade:S.unidade, p_id:id}); if (error) throw error;
-    toast(`NF ${n.numero} excluída.`); S.nfConfirm = null; S.nfOpen = null;
+    // o arquivo anexado fica guardado junto com a nota excluída
+    const {error} = await sb.rpc('excluir_nota', {p_unidade:S.unidade, p_id:id, p_motivo:motivo});
+    if (error) throw (/excluir_nota|p_motivo|schema cache|function/i.test(error.message || '') && !/motivo da exclus/i.test(error.message || '') ? new Error('Para excluir notas com motivo, rode o arquivo 11-notas-excluidas.sql no Supabase.') : error);
+    toast(`NF ${n.numero} excluída. Ela fica guardada em “Exibir só excluídas”.`); S.nfConfirm = null; S.nfOpen = null; S.nfMotivo = '';
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
@@ -1294,7 +1312,8 @@ document.addEventListener('click', e => {
     case 'nfSave': nfSave(); return;
     case 'nfNew': S.nf = null; break;
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
-    case 'nfConfirm': S.nfConfirm = id || null; break;
+    case 'nfConfirm': S.nfConfirm = id || null; S.nfMotivo = ''; break;
+    case 'nfSoExcluidas': S.nfSoExcluidas = !S.nfSoExcluidas; S.nfOpen = null; S.nfConfirm = null; break;
     case 'nfDelete': nfDelete(id); return;
     case 'nfEdit': nfEdit(id); return;
     case 'precoCat': S.precoCat = cat; break;
@@ -1366,6 +1385,7 @@ document.addEventListener('input', e => {
     const k = t.dataset.nf;
     if (t.dataset.i != null) { S.nf.linhas[+t.dataset.i][k] = t.value; if (k !== 'ref') nfTotalsRefresh(); }
     else if (k === 'entrada') S.nf.entrada = t.checked; else S.nf[k] = t.value;
+  } else if (t.dataset.motivo) { S.nfMotivo = t.value; const m = $('#nf-motivo-msg'); if (m) m.textContent = '';
   } else if (t.dataset.nff) {
     S.nfFiltro[t.dataset.nff] = t.value; if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#nf-f-q');
   } else if (t.dataset.preco) { S.precoQ = t.value; searchRerender(t, '#preco-q'); }
@@ -1874,7 +1894,7 @@ async function trocarUnidade(id){
   if (!S.unidades.some(u => u.id === id) || id === S.unidade) return;
   S.unidade = id; salvarUnidade(id);
   S.gen = (S.gen || 0) + 1;   // descarta carregamentos da unidade anterior
-  Object.assign(S, {ready:false, cats:{}, notas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
+  Object.assign(S, {ready:false, cats:{}, notas:[], notasExcluidas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
     itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, busy:false});
   $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
   pintarSeletores();
@@ -1905,7 +1925,10 @@ async function carregar(){
   S.inativos = {};
   (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; (i.ativo === false ? (S.inativos[i.categoria] ??= {}) : S.cats[i.categoria].itens)[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
     minimo: i.minimo == null ? null : Number(i.minimo), obs:i.obs, atualizadoEm:i.atualizado_em, ultimoPreco: pm[i.id] == null ? null : Number(pm[i.id])}; });
-  S.notas = (notas.data||[]).map(n => ({_id:n.id, valorTotal: n.valor_total == null ? null : Number(n.valor_total), anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
+  S.notas = (notas.data||[]).map(n => ({_id:n.id, valorTotal: n.valor_total == null ? null : Number(n.valor_total), anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null,
+    excluidaEm:n.excluida_em || null, excluidaPor:n.excluida_por || null, motivoExclusao:n.motivo_exclusao || ''}));
+  // notas excluídas ficam guardadas, fora de totais, preços e BI; só aparecem com a chave "Exibir só excluídas"
+  S.notasExcluidas = S.notas.filter(n => n.excluidaEm); S.notas = S.notas.filter(n => !n.excluidaEm);
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
