@@ -202,6 +202,11 @@ tr.inativo td{color:var(--muted)}
 .passo.recusa .bola{background:var(--crit);color:#fff} .passo.recusa{border-color:var(--crit)}
 .ped-acoes{gap:8px;align-items:flex-start}
 .fn-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.perfil-acessos{position:relative;display:inline-flex;align-items:center;gap:4px;cursor:help;border-radius:6px;outline-offset:2px}
+.perfil-acessos > .ic{width:15px;height:15px;color:var(--muted)}
+.acessos-pop{display:none;position:fixed;left:0;top:0;z-index:30;width:max-content;max-width:300px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:10px 12px;flex-direction:column;gap:6px;font-weight:400;white-space:normal}
+.acessos-pop .eyebrow{margin-top:2px}
+.perfil-acessos:hover .acessos-pop,.perfil-acessos:focus .acessos-pop,.perfil-acessos:focus-within .acessos-pop{display:flex}
 .telas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;flex-basis:100%}
 .telas-analista[hidden]{display:none!important}
 @media (max-width:860px){.passos{grid-template-columns:minmax(0,1fr)!important}}
@@ -1755,6 +1760,27 @@ function ultimaAtividade(id){
   const a = S.atual.find(x => x.autor === id);
   return a ? `${fmtD(a.data)}${fmtH(a.criadoEm) ? ' às ' + fmtH(a.criadoEm) : ''}` : '—';
 }
+// Perfil na lista de usuários: telas e funções ficam ocultas e aparecem ao passar o mouse (ou tocar) no perfil
+function perfilCelula(u){
+  const telas = POR_TELA.includes(u.perfil) ? (listaTelas(u.perfil).filter(([k]) => u.telas?.[k]).map(([k, nm]) => `<span class="pill ${u.telas[k] === 'alterar' ? 'ok' : 'neu'}" title="${u.telas[k] === 'alterar' ? 'Ver e alterar' : 'Ver'}">${esc(nm.replace('Cadastro › ', ''))}${u.telas[k] === 'alterar' ? ' ✎' : ''}</span>`).join('') || '<span class="pill warn">Nenhuma tela</span>') : '';
+  const funcs = u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}` : '';
+  if (!telas && !funcs) return `<b>${esc(perfilNome(u.perfil))}</b>`;
+  return `<span class="perfil-acessos" tabindex="0" aria-label="${esc(perfilNome(u.perfil))}: ver acessos"><b>${esc(perfilNome(u.perfil))}</b> <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    <span class="acessos-pop" role="tooltip">${telas ? `<span class="eyebrow">Telas</span><span class="fn-tags">${telas}</span>` : ''}${funcs ? `<span class="eyebrow">Funções</span><span class="fn-tags">${funcs}</span>` : ''}${telas ? '<span class="muted" style="font-size:11.5px">✎ = ver e alterar</span>' : ''}</span></span>`;
+}
+// o quadro de acessos fica "fixo" na tela, para não ser cortado pela rolagem da tabela
+function posicionarAcessos(e){
+  const alvo = e.target.closest && e.target.closest('.perfil-acessos'); if (!alvo) return;
+  const pop = alvo.querySelector('.acessos-pop'); if (!pop) return;
+  const r = alvo.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 310)) + 'px';
+  const abaixo = r.bottom + 6, alt = pop.offsetHeight || 160;
+  pop.style.top = (abaixo + alt > innerHeight - 8 ? Math.max(8, r.top - alt - 6) : abaixo) + 'px';
+}
+document.addEventListener('mouseover', posicionarAcessos);
+document.addEventListener('focusin', posicionarAcessos);
+document.addEventListener('scroll', () => { const a = document.activeElement; if (a?.classList?.contains('perfil-acessos')) a.blur();
+  const h = document.querySelector('.perfil-acessos:hover'); if (h) posicionarAcessos({target:h}); }, true);
 function vUsuarios(){
   const admin = pode('usuarios');
   const p = perfilAtual();
@@ -1786,7 +1812,7 @@ function vUsuarios(){
   const rows = lista.map(u => {
     const isMe = u._id === S.uid, conf = S.usrConfirm === u._id, ed = S.usrEdit === u._id, sen = S.usrSenha === u._id;
     return `<tr class="${ed || sen ? 'aberta' : ''}"><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
-      <td><b>${esc(perfilNome(u.perfil))}</b>${POR_TELA.includes(u.perfil) ? `<div class="fn-tags">${listaTelas(u.perfil).filter(([k]) => u.telas?.[k]).map(([k, nm]) => `<span class="pill ${u.telas[k] === 'alterar' ? 'ok' : 'neu'}" title="${u.telas[k] === 'alterar' ? 'Ver e alterar' : 'Ver'}">${esc(nm.replace('Cadastro › ', ''))}${u.telas[k] === 'alterar' ? ' ✎' : ''}</span>`).join('') || '<span class="pill warn">Nenhuma tela</span>'}</div>` : ''}${u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `<div class="fn-tags">${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}</div>` : ''}</td>
+      <td>${perfilCelula(u)}</td>
       <td>${unidadesTexto(u)}</td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
       <td>${ultimoAcesso(u._id)}</td>
