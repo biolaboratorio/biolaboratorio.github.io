@@ -191,6 +191,11 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+/* quantidade dentro dos filtros: "selo" legível no claro, no escuro e com o filtro selecionado */
+.chip .muted{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:600;
+  background:var(--sunk);color:var(--muted);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"] .muted{background:color-mix(in srgb, var(--accent-ink) 22%, transparent);color:var(--accent-ink)}
+.cat-linha{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:2px}
 .nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--crit);color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 #bottomnav a{position:relative} #bottomnav .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
 .ped-info{font-size:12px;margin-top:4px;min-height:18px} .ped-estoque{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -788,22 +793,24 @@ function calcLine(it, v){
 }
 function vAtualizar(){
   const d = updDraft();
-  const cat = S.cats[d.cat];
-  const itens = Object.entries(cat?.itens||{}).map(([id,it]) => ({...it, id, cat:d.cat})).sort((a,b) => a.nome.localeCompare(b.nome));
+  const todos = d.cat === 'todos';
+  const itens = updItens(d.cat).sort((a,b) => a.nome.localeCompare(b.nome));
   const q = norm(d.q);
   const vis = itens.filter(i => !q || norm(i.nome).includes(q));
-  const chips = CATS.map(c => `<button class="chip" data-act="updCat" data-cat="${c.id}" aria-pressed="${d.cat===c.id}">${capDot(c.id)}${esc(c.nome)}</button>`).join('');
+  const n = c => Object.keys(S.cats[c]?.itens || {}).length;
+  const chips = `<button class="chip" data-act="updCat" data-cat="todos" aria-pressed="${todos}">Todos <span class="muted">${CATS.reduce((t, c) => t + n(c.id), 0)}</span></button>`
+    + CATS.map(c => `<button class="chip" data-act="updCat" data-cat="${c.id}" aria-pressed="${d.cat===c.id}">${capDot(c.id)}${esc(c.nome)} <span class="muted">${n(c.id)}</span></button>`).join('');
   const lbl = d.modo === 'consumo' ? 'Consumo' : 'Contagem';
   const rows = vis.map(i => {
     const v = d.vals[i.id] || {};
     const c = calcLine(i, v);
-    return `<tr data-id="${esc(i.id)}"><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td>
+    return `<tr data-id="${esc(i.id)}"><td>${esc(i.nome)}${todos ? `<div class="cat-linha">${capDot(i.cat)}${esc(CATNAME[i.cat])}</div>` : ''}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td>
       <td class="n">${fmtN(i.saldo)} <span class="muted">${esc(i.unidade||'')}</span></td>
       <td class="n"><input class="qty" id="ent-${esc(i.id)}" data-upd="ent" data-id="${esc(i.id)}" inputmode="decimal" placeholder="0" value="${esc(v.ent||'')}" aria-label="Recebido de ${esc(i.nome)}" ${pode('lancar')?'':'disabled'}></td>
       <td class="n"><input class="qty${c?.erro?' bad':''}" id="val-${esc(i.id)}" data-upd="val" data-id="${esc(i.id)}" inputmode="decimal" placeholder="${d.modo==='consumo'?'0':fmtN(i.saldo)}" value="${esc(v.val||'')}" aria-label="${lbl} de ${esc(i.nome)}" ${pode('lancar')?'':'disabled'}></td>
       <td class="n" data-cell="novo">${novoCell(i, c)}</td></tr>`;
   }).join('');
-  const hist = S.atual.filter(a => a.categoria === d.cat).slice(0, 12).map(a => histItem(a)).join('');
+  const hist = S.atual.filter(a => todos || a.categoria === d.cat).slice(0, 12).map(a => histItem(a)).join('');
   return `<div class="stack">
     <div><div class="eyebrow">Lançamento semanal</div><h2>Atualização de Estoque</h2>
       <p class="muted" style="margin:6px 0 0;max-width:70ch">Escolha a categoria e digite, em Contagem, quanto há de cada item na prateleira. O sistema atualiza o saldo e calcula o consumo da semana pela diferença. Se chegou material sem nota, informe em Recebido. Itens deixados em branco não mudam.</p></div>
@@ -816,7 +823,7 @@ function vAtualizar(){
     </div>
     <div class="tablewrap"><table class="upd-table"><thead><tr><th>Item</th><th class="n">Saldo atual</th><th class="n">Recebido</th><th class="n">${lbl}</th><th class="n">Novo saldo</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum item encontrado. Cadastre itens na aba Itens.</td></tr>`}</tbody></table></div>
-    <section class="panel"><h3 style="margin-bottom:6px">Histórico de ${esc(CATNAME[d.cat])}</h3>${hist ? `<ul class="hist">${hist}</ul>` : `<div class="empty">Ainda não há lançamentos desta categoria no sistema. O saldo atual veio da planilha (contagem de ${fmtD(cat?.ultimaAtualizacao)}).</div>`}</section>
+    <section class="panel"><h3 style="margin-bottom:6px">${todos ? 'Histórico (todas as categorias)' : 'Histórico de ' + esc(CATNAME[d.cat])}</h3>${hist ? `<ul class="hist">${hist}</ul>` : `<div class="empty">Ainda não há lançamentos desta categoria no sistema. O saldo atual veio da planilha (contagem de ${fmtD(S.cats[d.cat]?.ultimaAtualizacao)}).</div>`}</section>
   </div>`;
 }
 function novoCell(it, c){
@@ -825,16 +832,19 @@ function novoCell(it, c){
   const diff = c.depois - (Number(it.saldo)||0);
   return `<b>${fmtN(c.depois)}</b> <span class="${diff<0?'delta-neg':diff>0?'delta-pos':'muted'}">${diff>0?'+':''}${fmtN(diff)}</span>`;
 }
+// itens da categoria escolhida, ou de todas ("Todos")
+function updItens(cat){ return (cat === 'todos' ? CATS.map(c => c.id) : [cat]).flatMap(c => Object.entries(S.cats[c]?.itens || {}).map(([id,it]) => ({...it, id, cat:c}))); }
+function updItem(cat, id){ return updItens(cat).find(i => i.id === id); }
 function updChanges(){
   const d = S.upd; if (!d) return {linhas:[], erros:0};
-  const itens = S.cats[d.cat]?.itens || {};
+  const itens = Object.fromEntries(updItens(d.cat).map(i => [i.id, i]));
   const linhas = []; let erros = 0;
   for (const [id, v] of Object.entries(d.vals)) {
     const it = itens[id]; if (!it) continue;
     const c = calcLine(it, v); if (!c) continue;
     if (c.erro) { erros++; continue; }
     if (c.depois === c.antes && !c.entrada && !(d.modo === 'contagem' && parseNum(v.val) != null)) continue;
-    linhas.push({id, nome:it.nome, ...c});
+    linhas.push({id, nome:it.nome, cat:it.cat, ...c});
   }
   return {linhas, erros};
 }
@@ -845,7 +855,7 @@ function savebarUpd(){
 function refreshUpdTotals(){
   const {linhas, erros} = updChanges();
   const sum = $('#upd-sum'), btn = $('#upd-save'); if (!sum) return;
-  sum.textContent = erros ? `${erros} item(ns) com erro, corrija antes de salvar` : linhas.length ? `${linhas.length} item(ns) alterado(s) em ${CATNAME[S.upd.cat]}` : 'Nenhum item alterado';
+  sum.textContent = erros ? `${erros} item(ns) com erro, corrija antes de salvar` : linhas.length ? `${linhas.length} item(ns) alterado(s) em ${S.upd.cat === 'todos' ? [...new Set(linhas.map(l => CATNAME[l.cat]))].join(', ') : CATNAME[S.upd.cat]}` : 'Nenhum item alterado';
   sum.className = erros ? 'delta-neg' : 'muted';
   btn.disabled = !linhas.length || !!erros || S.busy;
 }
@@ -855,10 +865,15 @@ async function updSave(){
   if (!linhas.length || erros || S.busy) return;
   S.busy = true; refreshUpdTotals();
   try {
-    const payload = linhas.map(l => { const v = d.vals[l.id] || {}; return {id:l.id, entrada: parseNum(v.ent), valor: parseNum(v.val)}; });
-    const {error} = await sb.rpc('registrar_atualizacao', {p_unidade:S.unidade, p_categoria:d.cat, p_data:d.data, p_modo:d.modo, p_linhas:payload});
-    if (error) throw error;
-    toast(`Atualização de ${CATNAME[d.cat]} salva: ${linhas.length} itens.`);
+    // em "Todos", grava um lançamento por categoria (o histórico continua separado por categoria)
+    const cats = [...new Set(linhas.map(l => l.cat))]; const feitas = [];
+    for (const c of cats) {
+      const payload = linhas.filter(l => l.cat === c).map(l => { const v = d.vals[l.id] || {}; return {id:l.id, entrada: parseNum(v.ent), valor: parseNum(v.val)}; });
+      const {error} = await sb.rpc('registrar_atualizacao', {p_unidade:S.unidade, p_categoria:c, p_data:d.data, p_modo:d.modo, p_linhas:payload});
+      if (error) { if (feitas.length) { feitas.forEach(f => linhas.filter(l => l.cat === f).forEach(l => delete d.vals[l.id])); await carregar(); throw new Error(`${feitas.map(f => CATNAME[f]).join(', ')} salvo(s), mas ${CATNAME[c]} não: ${error.message}`); } throw error; }
+      feitas.push(c);
+    }
+    toast(`Atualização de ${cats.map(c => CATNAME[c]).join(', ')} salva: ${linhas.length} itens.`);
     S.upd = {cat:d.cat, data:today(), modo:d.modo, vals:{}, q:''};
     await carregar();
     S.busy = false; location.hash = 'painel'; render();
@@ -1482,10 +1497,12 @@ function vItens(){
   const c = S.itensCat; const cat = S.cats[c];
   const q = norm(S.itensQ);
   const so = !!S.itensSoInativos;   // chave "Exibir só desativados"
-  const fonte = so ? ((S.inativos || {})[c] || {}) : (cat?.itens || {});
-  const itens = Object.entries(fonte).map(([id,it]) => ({...it, id, cat:c, inativo:so})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
-  const qtd = x => Object.keys(so ? ((S.inativos || {})[x] || {}) : (S.cats[x]?.itens || {})).length;
-  const chips = CATS.map(x => `<button class="chip" data-act="itensCat" data-cat="${x.id}" aria-pressed="${c===x.id}">${capDot(x.id)}${esc(x.nome)} <span class="muted">${qtd(x.id)}</span></button>`).join('');
+  const todos = c === 'todos';
+  const daCat = x => Object.entries(so ? ((S.inativos || {})[x] || {}) : (S.cats[x]?.itens || {})).map(([id,it]) => ({...it, id, cat:x, inativo:so}));
+  const itens = (todos ? CATS.flatMap(x => daCat(x.id)) : daCat(c)).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
+  const qtd = x => daCat(x).length;
+  const chips = `<button class="chip" data-act="itensCat" data-cat="todos" aria-pressed="${todos}">Todos <span class="muted">${CATS.reduce((n, x) => n + qtd(x.id), 0)}</span></button>`
+    + CATS.map(x => `<button class="chip" data-act="itensCat" data-cat="${x.id}" aria-pressed="${c===x.id}">${capDot(x.id)}${esc(x.nome)} <span class="muted">${qtd(x.id)}</span></button>`).join('');
   const totalInativos = Object.values(S.inativos || {}).reduce((s, o) => s + Object.keys(o).length, 0);
   const chave = (id, ligado, rotulo, act, extra='') => `<button type="button" class="switch" role="switch" aria-checked="${ligado}" data-act="${act}" ${id ? `data-id="${esc(id)}"` : ''} aria-label="${esc(rotulo)}" title="${esc(rotulo)}" ${S.busy ? 'disabled' : ''}><span class="knob"></span></button>${extra}`;
   const ed = S.itemEdit;
@@ -1495,13 +1512,13 @@ function vItens(){
       <label class="f">Fornecedor<input id="ie-forn" list="dl-forn" value="${esc(i?.fornecedor||'')}"></label>
       <label class="f">Estoque mínimo<input id="ie-min" inputmode="decimal" value="${esc(i?.minimo ?? '')}" placeholder="Ex.: 2"></label>
       <label class="f">Saldo${i ? ' (gera ajuste no histórico)' : ' inicial'}<input id="ie-saldo" inputmode="decimal" value="${esc(i?.saldo ?? 0)}"></label>
-      <label class="f">Categoria<select id="ie-cat">${CATS.map(x => `<option value="${x.id}" ${x.id===c?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
+      <label class="f">Categoria<select id="ie-cat">${CATS.map(x => `<option value="${x.id}" ${x.id===(i?.cat || (todos ? 'reagentes' : c))?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <label class="f">Último preço (R$)<input id="ie-preco" inputmode="decimal" value="${esc(i?.ultimoPreco ?? '')}"></label>
       <label class="f" style="grid-column:1/-1">Observação<input id="ie-obs" value="${esc(i?.obs||'')}" placeholder="Validade, lote, uso…"></label>
     </div><div class="row" style="margin-top:12px"><button class="primary" data-act="itemSave" data-id="${esc(i?.id||'')}">${i ? 'Salvar item' : 'Adicionar item'}</button><button data-act="itemCancel">Cancelar</button><span id="ie-msg" class="delta-neg" role="alert"></span></div></td></tr>`;
   const rows = itens.map(i => {
     const st = status(i);
-    return `<tr class="${i.inativo ? 'inativo' : ''}${ed === i.id ? ' aberta' : ''}"><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${i.inativo ? '<span class="pill neu">Desativado</span>' : pill(st)}</td>
+    return `<tr class="${i.inativo ? 'inativo' : ''}${ed === i.id ? ' aberta' : ''}"><td>${esc(i.nome)}${todos ? `<div class="cat-linha">${capDot(i.cat)}${esc(CATNAME[i.cat])}</div>` : ''}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${i.inativo ? '<span class="pill neu">Desativado</span>' : pill(st)}</td>
       <td style="white-space:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${pode('itens') && !i.inativo ? `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button>` : ''}
         ${pode('itens') ? chave(i.id, !i.inativo, (i.inativo ? 'Ativar ' : 'Desativar ') + i.nome, 'itemLiga') : ''}</span></td></tr>
       ${ed === i.id ? editRow(i) : ''}`;
@@ -1514,7 +1531,7 @@ function vItens(){
       <input id="itens-q" type="search" data-itens="q" placeholder="Buscar item" value="${esc(S.itensQ)}" aria-label="Buscar item"></div></div>
     ${so ? `<div class="notice">Mostrando só os itens <b>desativados</b>. Ligue a chave do item para ele voltar ao Painel, à contagem e às notas.</div>` : ''}
     <div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Situação</th><th>Ativo</th></tr></thead>
-      <tbody>${ed === '__novo' && !so ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">${so ? 'Nenhum item desativado nesta categoria.' : 'Nenhum item ativo nesta categoria.'}</td></tr>`}</tbody></table></div>
+      <tbody>${ed === '__novo' && !so ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">${so ? 'Nenhum item desativado' + (todos ? '.' : ' nesta categoria.') : 'Nenhum item ativo' + (todos ? '.' : ' nesta categoria.')}</td></tr>`}</tbody></table></div>
   </div>`;
 }
 async function itemSave(id){
@@ -1531,14 +1548,14 @@ async function itemSave(id){
       p_minimo:minimo, p_saldo:saldo ?? 0, p_preco:preco, p_obs:g('#ie-obs').trim()});
     if (error) throw error;
     toast(id ? 'Item atualizado.' : 'Item adicionado.');
-    S.itemEdit = null; S.itensCat = cat;
+    S.itemEdit = null; if (S.itensCat !== 'todos') S.itensCat = cat;
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
 async function itemAtivar(id, ativo){
   if (!pode('itens') || S.busy) return;
-  const nome = (S.cats[S.itensCat]?.itens?.[id] || (S.inativos?.[S.itensCat] || {})[id])?.nome || 'Item';
+  const nome = CATS.map(x => S.cats[x.id]?.itens?.[id] || (S.inativos?.[x.id] || {})[id]).find(Boolean)?.nome || 'Item';
   S.busy = true; render();
   try {
     const {error} = await sb.rpc('ativar_item', {p_unidade:S.unidade, p_id:id, p_ativo:ativo});
@@ -1652,7 +1669,7 @@ document.addEventListener('input', e => {
     if (k === 'data') { d.data = t.value; return; }
     if (k === 'q') { d.q = t.value; clearTimeout(S._qt); S._qt = setTimeout(() => { const pos = t.selectionStart; pending = false; const ae = document.activeElement; ae.blur?.(); render(); const n = $('#upd-q'); n.focus(); n.setSelectionRange(pos,pos); }, 250); return; }
     const id = t.dataset.id; d.vals[id] = {...(d.vals[id]||{}), [k]: t.value};
-    const it = S.cats[d.cat]?.itens?.[id]; const c = calcLine(it, d.vals[id]);
+    const it = updItem(d.cat, id); const c = calcLine(it, d.vals[id]);
     const tr = t.closest('tr'); tr.querySelector('[data-cell="novo"]').innerHTML = novoCell(it, c);
     tr.querySelector('[data-upd="val"]').classList.toggle('bad', !!c?.erro);
     refreshUpdTotals();
