@@ -1825,7 +1825,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.aud) {
     const a = audDraft(), k = t.dataset.aud; a[k] = t.value;
     if (k === 'de' || k === 'ate') { if (a.de && a.ate) { t.blur(); audCarregar(); } }
-    else if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#aud-q');
+    else if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#' + t.id);
   }
 });
 document.addEventListener('change', e => {
@@ -2422,7 +2422,7 @@ function onlineHtml(){
 function dataLocal(d){ const t = new Date(d); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0,10); }
 function audDraft(){
   if (!S.aud) { const ini = new Date(); ini.setDate(ini.getDate() - 30);
-    S.aud = {aba:'lanc', de:dataLocal(ini), ate:today(), tipo:'', cat:'', usr:'', q:'', rows:[], acessos:[], loading:false, carregado:false, open:null}; }
+    S.aud = {aba:'lanc', de:dataLocal(ini), ate:today(), tipo:'', cat:'', usr:'', q:'', rows:[], acessos:[], eventos:[], area:'', loading:false, carregado:false, open:null}; }
   return S.aud;
 }
 async function audCarregar(){
@@ -2430,17 +2430,21 @@ async function audCarregar(){
   const a = audDraft(); a.loading = true; render();
   const ini = new Date(a.de + 'T00:00:00').toISOString(), fim = new Date(new Date(a.ate + 'T00:00:00').getTime() + 86400000).toISOString();
   try {
-    const [l, ac] = await Promise.all([
+    const [l, ac, ev] = await Promise.all([
       sb.from('atualizacoes').select('*').eq('unidade_id', S.unidade).gte('criado_em', ini).lt('criado_em', fim).order('criado_em', {ascending:false}).limit(3000),
       sb.from('acessos').select('*').eq('unidade_id', S.unidade).gte('entrou_em', ini).lt('entrou_em', fim).order('entrou_em', {ascending:false}).limit(3000),
+      sb.from('eventos').select('*').gte('criado_em', ini).lt('criado_em', fim).order('criado_em', {ascending:false}).limit(3000),
     ]);
     if (l.error) throw l.error;
     a.rows = (l.data || []).map(x => ({_id:String(x.id), data:x.data, categoria:x.categoria, modo:x.modo, nf:x.nf, autor:x.autor || (x.autor_nome ? 'legado:' + x.autor_nome : null), autorNome:x.autor_nome, criadoEm:x.criado_em, linhas:x.linhas || []}));
     a.acessos = ac.error ? [] : (ac.data || []);
+    // cadastros (precisa do arquivo 23): desta unidade ou gerais (fornecedores)
+    a.eventos = ev.error ? null : (ev.data || []).filter(x => !x.unidade_id || x.unidade_id === S.unidade);
     a.carregado = true;
   } catch(e) { dbErr(e); }
   a.loading = false; render();
 }
+const AREAS_EV = {itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais'};
 function audFiltrados(){
   const a = audDraft(); const q = norm(a.q);
   return a.rows.filter(r => (!a.tipo || r.modo === a.tipo) && (!a.cat || r.categoria === a.cat) && (!a.usr || r.autor === a.usr) &&
@@ -2455,7 +2459,7 @@ function vAuditoria(){
   const lista = audFiltrados();
   const nItens = lista.reduce((s, r) => s + (r.linhas || []).length, 0);
   const porUsr = {}; lista.forEach(r => { const n = autorNome(r.autor); porUsr[n] = (porUsr[n] || 0) + 1; });
-  const tabs = `<div class="seg" role="group" aria-label="Tipo de registro"><button data-act="audAba" data-aba="lanc" aria-pressed="${a.aba==='lanc'}">Lançamentos</button><button data-act="audAba" data-aba="acessos" aria-pressed="${a.aba==='acessos'}">Acessos ao sistema</button></div>`;
+  const tabs = `<div class="seg" role="group" aria-label="Tipo de registro"><button data-act="audAba" data-aba="lanc" aria-pressed="${a.aba==='lanc'}">Lançamentos</button><button data-act="audAba" data-aba="cad" aria-pressed="${a.aba==='cad'}">Cadastros</button><button data-act="audAba" data-aba="acessos" aria-pressed="${a.aba==='acessos'}">Acessos ao sistema</button></div>`;
   const filtros = `<div class="panel filters">
     <label class="f">De<input type="date" id="aud-de" data-aud="de" value="${esc(a.de)}"></label>
     <label class="f">Até<input type="date" id="aud-ate" data-aud="ate" value="${esc(a.ate)}"></label>
@@ -2463,6 +2467,8 @@ function vAuditoria(){
     <label class="f">Categoria${sel('aud-cat','cat',[['','Todas'], ...CATS.map(c => [c.id, c.nome])])}</label>
     <label class="f">Usuário${sel('aud-usr','usr',[['','Todos'], ...autores])}</label>
     <label class="f">Item ou NF<input type="search" id="aud-q" data-aud="q" value="${esc(a.q)}" placeholder="Ex.: albumina"></label>` : ''}
+    ${a.aba === 'cad' ? `<label class="f">Área${sel('aud-area','area',[['','Todas'], ...Object.entries(AREAS_EV)])}</label>
+    <label class="f">Buscar<input type="search" id="aud-q2" data-aud="q" value="${esc(a.q)}" placeholder="Item, categoria, fornecedor, NF"></label>` : ''}
   </div>`;
   let corpo;
   if (a.loading && !a.carregado) corpo = `<div class="panel empty">Carregando registros…</div>`;
@@ -2477,6 +2483,19 @@ function vAuditoria(){
           ${(r.linhas||[]).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.antes)}</td><td class="n">${l.entrada?fmtN(l.entrada):'—'}</td><td class="n">${l.consumo!=null?fmtN(l.consumo):'—'}</td><td class="n"><b>${fmtN(l.depois)}</b></td></tr>`).join('')}
         </tbody></table></div></td></tr>` : ''}`).join('') || `<tr><td colspan="8" class="empty">Nenhum lançamento no período e filtros escolhidos.</td></tr>`}
       </tbody></table></div>`;
+  } else if (a.aba === 'cad') {
+    if (!Array.isArray(a.eventos)) corpo = `<div class="panel empty">O registro de cadastros ainda não está ativado no banco. Rode o arquivo 23-auditoria-cadastros.sql no Supabase.</div>`;
+    else {
+      const q = norm(a.q);
+      const ev = a.eventos.filter(x => (!a.area || x.area === a.area) && (!q || norm(x.alvo).includes(q) || norm(JSON.stringify(x.detalhes || '')).includes(q)));
+      const cls = ac => /Desativ|Exclu/.test(ac) ? 'crit' : /Reativ|Cadastr|Criad/.test(ac) ? 'ok' : 'neu';
+      const det = d => !d ? '' : [...(d.mudancas || []), d.motivo ? 'Motivo: ' + d.motivo : '', d.categoria && !d.mudancas ? 'Categoria: ' + (CATNAME[d.categoria] || d.categoria) : ''].filter(Boolean).map(esc).join('<br>');
+      corpo = `<div class="muted">${ev.length} registro${ev.length === 1 ? '' : 's'} de cadastro no período</div>
+      <div class="tablewrap"><table><thead><tr><th>Registrado em</th><th>Área</th><th>Ação</th><th>O quê</th><th>Usuário</th><th>Detalhes</th></tr></thead><tbody>
+      ${ev.map(x => `<tr><td class="num">${fmtD(dataLocal(x.criado_em))} ${fmtH(x.criado_em)}</td><td>${esc(AREAS_EV[x.area] || x.area)}</td><td><span class="pill ${cls(x.acao)}">${esc(x.acao)}</span></td>
+        <td><b>${esc(x.alvo || '—')}</b></td><td>${esc(autorNome(x.autor))}</td><td style="font-size:12.5px">${det(x.detalhes) || '<span class="muted">—</span>'}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">Nenhum registro de cadastro no período e filtros escolhidos.</td></tr>`}
+      </tbody></table></div>`;
+    }
   } else {
     const ac = a.acessos;
     corpo = `<div class="muted">${ac.length} acesso${ac.length===1?'':'s'} no período</div>
@@ -2489,8 +2508,8 @@ function vAuditoria(){
       </tbody></table></div>`;
   }
   return `<div class="stack">
-    <div class="row spread"><div><div class="eyebrow">Somente administrador</div><h2>Auditoria</h2>
-      <p class="muted" style="margin:6px 0 0;max-width:72ch">Tudo que mudou o estoque, com quem fez, quando registrou e os saldos antes e depois. Os registros não podem ser editados nem apagados pelo sistema.</p></div>${tabs}</div>
+    <div class="row spread"><div><div class="eyebrow">Rastreabilidade</div><h2>Auditoria</h2>
+      <p class="muted" style="margin:6px 0 0;max-width:72ch">Tudo que mudou o estoque (com os saldos antes e depois) e os cadastros de itens, categorias, fornecedores e notas excluídas, com quem fez e quando. Os registros não podem ser editados nem apagados pelo sistema.</p></div>${tabs}</div>
     ${filtros}${corpo}</div>`;
 }
 function audCsv(){
