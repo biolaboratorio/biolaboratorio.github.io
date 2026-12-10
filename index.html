@@ -176,6 +176,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .side-btn .ic{width:17px;height:17px}
 .content{min-width:0}
 .unidade-sel{padding-inline:4px}
+tr.inativo td{color:var(--muted)}
 /* BI */
 .bi-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .bi-filtros label.f{min-width:150px}
@@ -471,7 +472,7 @@ const ACOES = [
   ['verFin', 'Ver Notas Fiscais, Preços e valores em R$, e abrir os anexos'],
   ['notas', 'Cadastrar e editar notas fiscais e anexar arquivos'],
   ['excluirNota', 'Excluir notas fiscais'],
-  ['itens', 'Cadastrar, editar e remover itens'],
+  ['itens', 'Cadastrar, editar, desativar e reativar itens'],
   ['bi', 'Ver o BI (gastos, fornecedores, top 10 e preços)'],
   ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
   ['online', 'Ver quem está online e desconectar usuários'],
@@ -1192,6 +1193,7 @@ function vItens(){
   const q = norm(S.itensQ);
   const itens = Object.entries(cat?.itens||{}).map(([id,it]) => ({...it, id, cat:c})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
   const chips = CATS.map(x => `<button class="chip" data-act="itensCat" data-cat="${x.id}" aria-pressed="${c===x.id}">${capDot(x.id)}${esc(x.nome)} <span class="muted">${Object.keys(S.cats[x.id]?.itens||{}).length}</span></button>`).join('');
+  const inativos = Object.entries((S.inativos || {})[c] || {}).map(([id,it]) => ({...it, id, cat:c})).filter(i => !q || norm(i.nome).includes(q)).sort((a,b) => a.nome.localeCompare(b.nome));
   const ed = S.itemEdit;
   const editRow = (i) => `<tr class="detail"><td colspan="8"><div class="form">
       <label class="f w2">Nome<input id="ie-nome" value="${esc(i?.nome||'')}"></label>
@@ -1207,7 +1209,7 @@ function vItens(){
     const st = status(i);
     const conf = S.itemConfirm === i.id;
     return `<tr><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${pill(st)}</td>
-      <td style="white-space:nowrap">${pode('itens') ? (conf ? `<button class="danger sm" data-act="itemDelete" data-id="${esc(i.id)}">Remover</button> <button class="sm" data-act="itemConfirm" data-id="">Manter</button>` : `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button><button class="ghost sm" data-act="itemConfirm" data-id="${esc(i.id)}" style="color:var(--crit)">Remover</button>`) : ''}</td></tr>
+      <td style="white-space:nowrap">${pode('itens') ? (conf ? `<span class="muted" style="font-size:12.5px">Desativar? Sai do painel, da contagem e das notas; o histórico fica guardado.</span> <button class="danger sm" data-act="itemDesativar" data-id="${esc(i.id)}">Sim, desativar</button> <button class="sm" data-act="itemConfirm" data-id="">Cancelar</button>` : `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button><button class="ghost sm" data-act="itemConfirm" data-id="${esc(i.id)}" style="color:var(--crit)">Desativar</button>`) : ''}</td></tr>
       ${ed === i.id ? editRow(i) : ''}`;
   }).join('');
   return `<div class="stack">
@@ -1215,7 +1217,15 @@ function vItens(){
     <p class="muted" style="margin:0;max-width:72ch">Defina o estoque mínimo de cada item para o painel avisar quando repor. A cobertura é o saldo dividido pelo consumo médio das últimas atualizações semanais.</p>
     <div class="row spread"><div class="chips">${chips}</div><input id="itens-q" type="search" data-itens="q" placeholder="Buscar item" value="${esc(S.itensQ)}" aria-label="Buscar item"></div>
     <div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Cobertura</th><th>Situação</th><th></th></tr></thead>
-      <tbody>${ed === '__novo' ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">Nenhum item nesta categoria.</td></tr>`}</tbody></table></div>
+      <tbody>${ed === '__novo' ? editRow(null) : ''}${rows || `<tr><td colspan="8" class="empty">Nenhum item ativo nesta categoria.</td></tr>`}</tbody></table></div>
+    ${inativos.length ? `<section class="stack" style="gap:10px">
+      <div class="row spread"><h3>Itens desativados <span class="muted" style="font-weight:400">(${inativos.length})</span></h3>
+        <button class="ghost sm" data-act="itensInativos">${S.itensMostrarInativos ? 'Ocultar' : 'Mostrar'}</button></div>
+      ${S.itensMostrarInativos ? `<div class="tablewrap"><table><thead><tr><th>Item</th><th>Unid.</th><th>Fornecedor</th><th class="n">Saldo</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${inativos.map(i => `<tr class="inativo"><td>${esc(i.nome)}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td><span class="pill neu">Desativado</span></td>
+          <td style="white-space:nowrap">${pode('itens') ? `<button class="sm" data-act="itemReativar" data-id="${esc(i.id)}">Reativar</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}
+    </section>` : ''}
   </div>`;
 }
 async function itemSave(id){
@@ -1237,12 +1247,17 @@ async function itemSave(id){
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
-async function itemDelete(id){
-  if (!pode('itens')) return;
-  const nome = S.cats[S.itensCat]?.itens?.[id]?.nome || 'Item';
-  try { const {error} = await sb.rpc('remover_item', {p_unidade:S.unidade, p_id:id}); if (error) throw error; toast(`${nome} removido do cadastro.`); await carregar(); }
-  catch(e) { dbErr(e); }
-  S.itemConfirm = null; render();
+async function itemAtivar(id, ativo){
+  if (!pode('itens') || S.busy) return;
+  const nome = (S.cats[S.itensCat]?.itens?.[id] || (S.inativos?.[S.itensCat] || {})[id])?.nome || 'Item';
+  S.busy = true;
+  try {
+    const {error} = await sb.rpc('ativar_item', {p_unidade:S.unidade, p_id:id, p_ativo:ativo});
+    if (error) throw (/ativar_item|schema cache|function/i.test(error.message || '') ? new Error('Para desativar itens, rode o arquivo 10-desativar-itens.sql no Supabase.') : error);
+    toast(ativo ? `${nome} reativado.` : `${nome} desativado. Ele aparece em “Itens desativados”, no fim da lista.`);
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.itemConfirm = null; S.busy = false; render();
 }
 // ---------- events ----------
 document.addEventListener('click', e => {
@@ -1272,7 +1287,9 @@ document.addEventListener('click', e => {
     case 'itemCancel': S.itemEdit = null; break;
     case 'itemSave': itemSave(id || null); return;
     case 'itemConfirm': S.itemConfirm = id || null; break;
-    case 'itemDelete': itemDelete(id); return;
+    case 'itemDesativar': itemAtivar(id, false); return;
+    case 'itemReativar': itemAtivar(id, true); return;
+    case 'itensInativos': S.itensMostrarInativos = !S.itensMostrarInativos; break;
     case 'recarregar': if (!S.uid || $('#app').hidden) { iniciarSessao(); return; } carregar().then(render, dbErr); return;
     case 'sair': S.maisAberto = false; renderBottomNav(); sair(); return;
     case 'senhaPropria': S.maisAberto = false; renderBottomNav(); S.minhaSenha = !S.minhaSenha; renderSenhaPropria(); if (S.minhaSenha) window.scrollTo(0,0); return;
@@ -1868,7 +1885,8 @@ async function carregar(){
   const pm = {}; (precos.data||[]).forEach(p => pm[p.item_id] = p.ultimo_preco);
   S.cats = {};
   (cats.data||[]).forEach(c => S.cats[c.id] = {nome:c.nome, ultimaAtualizacao:c.ultima_atualizacao, itens:{}});
-  (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; S.cats[i.categoria].itens[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
+  S.inativos = {};
+  (itens.data||[]).forEach(i => { if (!S.cats[i.categoria]) return; (i.ativo === false ? (S.inativos[i.categoria] ??= {}) : S.cats[i.categoria].itens)[i.id] = {nome:i.nome, unidade:i.unidade, fornecedor:i.fornecedor, saldo:Number(i.saldo),
     minimo: i.minimo == null ? null : Number(i.minimo), obs:i.obs, atualizadoEm:i.atualizado_em, ultimoPreco: pm[i.id] == null ? null : Number(pm[i.id])}; });
   S.notas = (notas.data||[]).map(n => ({_id:n.id, valorTotal: n.valor_total == null ? null : Number(n.valor_total), anexoPath:n.anexo_path, anexoNome:n.anexo_nome, anexoTipo:n.anexo_tipo, anexoTamanho:n.anexo_tamanho, numero:n.numero, data:n.data, fornecedor:n.fornecedor, obs:n.obs, itens:n.itens||[], lancadoEstoque:n.lancado_estoque, autor:n.autor, criadoEm:n.criado_em, total:null}));
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
