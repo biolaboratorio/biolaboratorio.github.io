@@ -190,6 +190,9 @@ tr.inativo td{color:var(--muted)}
 .motivo-exc{background:var(--crit-soft);color:var(--ink);border-left:4px solid var(--crit);border-radius:8px;padding:10px 12px;font-size:13.5px;display:grid;gap:4px}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
+.cad-abas .chip{text-decoration:none}
+@media (min-width:861px){.nowrap-d{white-space:nowrap}}
+.cad-abas .chip[aria-pressed="true"]{font-weight:600}
 .nf-confere{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;margin-top:-4px}
 .exc-box textarea{width:100%;min-height:64px;resize:vertical;font:inherit}
 .switch{position:relative;width:42px;height:24px;min-height:0!important;padding:0!important;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none;transition:background .15s}
@@ -455,7 +458,7 @@ tr.inativo td{color:var(--muted)}
       <a href="#notas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-8"/><path d="M16 12h-8"/><path d="M13 16h-5"/></svg><span>Notas Fiscais</span></a>
       <a href="#precos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg><span>Preços</span></a>
       <a href="#bi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg><span>BI</span></a>
-      <a href="#usuarios"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Usuários</span></a>
+      <a href="#cadastro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Cadastro</span></a>
       <a href="#auditoria"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Auditoria</span></a>
     </nav>
     <div id="me" class="me"></div>
@@ -482,9 +485,10 @@ const CATS = [
   {id:'papelaria', nome:'Papelaria'},
 ];
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
-const ROUTES = ['painel','atualizar','notas','precos','bi','itens','auditoria','usuarios'];
+const ROUTES = ['painel','atualizar','notas','precos','bi','itens','auditoria','cadastro'];
+const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedores','Fornecedores']];
 const PERFIS = {
-  admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia usuários e unidades e pode desconectar quem está online.'},
+  admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
   operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem) e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
   consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
 };
@@ -504,7 +508,7 @@ const ACOES = [
   ['bi', 'Ver o BI (gastos, fornecedores, top 10 e preços)'],
   ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
   ['online', 'Ver quem está online e desconectar usuários'],
-  ['usuarios', 'Cadastrar usuários, definir perfis e unidades e criar unidades'],
+  ['usuarios', 'Cadastro: usuários, perfis, unidades e fornecedores'],
   ['todasUnidades', 'Acessar todas as unidades (os demais, só as marcadas no cadastro)'],
 ];
 const S = {
@@ -589,10 +593,12 @@ function notaTotal(n){
 }
 
 // ---------- routing & render ----------
-function route(){ const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'painel'; }
+function route(){ const h = location.hash.slice(1).split('/')[0]; if (h === 'usuarios') return 'cadastro'; return ROUTES.includes(h) ? h : 'painel'; }
+// aba dentro de Cadastro: #cadastro/usuarios, #cadastro/unidades, #cadastro/fornecedores
+function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; return CAD_ABAS.some(x => x[0] === a) ? a : 'usuarios'; }
 // Operador não acessa notas fiscais, preços nem valores em R$
 function podeVer(area){
-  if (area === 'auditoria' || area === 'usuarios' || area === 'bi') return perfilAtual() === 'admin';
+  if (area === 'auditoria' || area === 'usuarios' || area === 'cadastro' || area === 'bi') return perfilAtual() === 'admin';
   return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
 }
 let pending = false;
@@ -604,7 +610,7 @@ function render(){
   if (!S.ready) return;
   document.querySelectorAll('#tabs a').forEach(a => { a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'); a.hidden = !podeVer(a.getAttribute('href').slice(1)); });
   const v = $('#view');
-  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, bi:vBI, auditoria:vAuditoria, usuarios:vUsuarios};
+  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, bi:vBI, auditoria:vAuditoria, cadastro:vCadastro};
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
@@ -620,7 +626,8 @@ window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() 
 
 function fillDatalists(){
   $('#dl-itens').innerHTML = allItems().map(i => `<option value="${esc(i.nome + ' — ' + CATNAME[i.cat])}"></option>`).join('');
-  const fs = new Set(S.forns.map(f => f.nome)); allItems().forEach(i => i.fornecedor && fs.add(i.fornecedor));
+  const desat = new Set(S.forns.filter(f => f.ativo === false).map(f => norm(f.nome)));
+  const fs = new Set(S.forns.filter(f => f.ativo !== false).map(f => f.nome)); allItems().forEach(i => i.fornecedor && !desat.has(norm(i.fornecedor)) && fs.add(i.fornecedor));
   $('#dl-forn').innerHTML = [...fs].sort().map(f => `<option value="${esc(f)}"></option>`).join('');
 }
 const nameOf = id => (id && S.names[id]) || '';
@@ -1394,6 +1401,10 @@ document.addEventListener('click', e => {
     case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
+    case 'fornEdit': S.fornEdit = id || null; render(); if (id === '__novo') $('#fo-nome')?.focus(); return;
+    case 'fornSalvar': fornSalvar(id); return;
+    case 'fornAtivo': fornAtivo(id, b.getAttribute('aria-checked') !== 'true'); return;
+    case 'fornSoInativos': S.fornSoInativos = !S.fornSoInativos; S.fornEdit = null; break;
     case 'unEdit': S.unEdit = id || null; break;
     case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.'); unSalvar(id, nome, null); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
@@ -1440,6 +1451,7 @@ document.addEventListener('input', e => {
     S.nfFiltro[t.dataset.nff] = t.value; if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#nf-f-q');
   } else if (t.dataset.preco) { S.precoQ = t.value; searchRerender(t, '#preco-q'); }
   else if (t.dataset.itens) { S.itensQ = t.value; searchRerender(t, '#itens-q'); }
+  else if (t.dataset.fornq) { S.fornQ = t.value; searchRerender(t, '#forn-q'); }
   else if (t.dataset.aud) {
     const a = audDraft(), k = t.dataset.aud; a[k] = t.value;
     if (k === 'de' || k === 'ate') { if (a.de && a.ate) { t.blur(); audCarregar(); } }
@@ -1532,8 +1544,7 @@ function vUsuarios(){
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
       ${matrix}</section>`;
-  const head = `<div><div class="eyebrow">Acesso</div><h2>Usuários e perfis</h2>
-      <p class="muted" style="margin:6px 0 0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
+  const head = `<div><p class="muted" style="margin:0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
   if (!admin) return `<div class="stack">${head}${perfisCard}</div>`;
 
   const selPerfil = (id, val) => `<select id="${id}" aria-label="Perfil">${Object.entries(PERFIS).map(([k,x]) => `<option value="${k}" ${val===k?'selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
@@ -1577,7 +1588,98 @@ function vUsuarios(){
       <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores · ${cont('consulta')} consulta)</span></h3>
       <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Unidades</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
-    </section>${unidadesAdminHtml()}${perfisCard}</div>`;
+    </section>${perfisCard}</div>`;
+}
+function vCadastro(){
+  const a = cadAba();
+  const abas = CAD_ABAS.map(([k, nm]) => `<a class="chip" href="#cadastro/${k}" aria-pressed="${a === k}"${a === k ? ' aria-current="page"' : ''}>${esc(nm)}</a>`).join('');
+  const corpo = a === 'unidades' ? unidadesAdminHtml() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
+  return `<div class="stack"><div><div class="eyebrow">Cadastro</div><h2>${esc(CAD_ABAS.find(x => x[0] === a)[1])}</h2></div>
+    <nav class="chips cad-abas" aria-label="Cadastros">${abas}</nav>${corpo}</div>`;
+}
+// ---------- FORNECEDORES ----------
+const soDigitos = v => String(v || '').replace(/\D/g, '');
+function fmtCnpj(v){ const d = soDigitos(v); return d.length === 14 ? `${d.slice(0,2)}.${d.slice(2,5)}.${d.slice(5,8)}/${d.slice(8,12)}-${d.slice(12)}` : (v || ''); }
+function cnpjValido(v){
+  const d = soDigitos(v); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const dv = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += +d[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +d[12] && dv(13) === +d[13];
+}
+function vFornecedores(){
+  const q = norm(S.fornQ || '');
+  const so = !!S.fornSoInativos;
+  const usoItens = {}, usoNotas = {};
+  allItems().forEach(i => { if (i.fornecedor) usoItens[norm(i.fornecedor)] = (usoItens[norm(i.fornecedor)] || 0) + 1; });
+  S.notas.forEach(n => { if (n.fornecedor) usoNotas[norm(n.fornecedor)] = (usoNotas[norm(n.fornecedor)] || 0) + 1; });
+  const todos = S.forns || [];
+  const lista = todos.filter(f => (so ? f.ativo === false : f.ativo !== false) && (!q || norm(f.nome).includes(q) || soDigitos(f.cnpj).includes(soDigitos(S.fornQ)) && soDigitos(S.fornQ) || norm(f.contato || '').includes(q) || norm(f.categorias || '').includes(q)))
+    .sort((a,b) => a.nome.localeCompare(b.nome));
+  const inativos = todos.filter(f => f.ativo === false).length;
+  const ed = S.fornEdit;
+  const form = (f) => `<tr class="detail"><td colspan="8"><div class="form">
+      <label class="f w2">Nome / razão social<input id="fo-nome" value="${esc(f?.nome || '')}" maxlength="120" autocomplete="off"></label>
+      <label class="f">CNPJ<input id="fo-cnpj" value="${esc(fmtCnpj(f?.cnpj || ''))}" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
+      <label class="f">Pessoa de contato<input id="fo-contato" value="${esc(f?.contato || '')}" maxlength="120" autocomplete="off"></label>
+      <label class="f">Telefone / WhatsApp<input id="fo-tel" value="${esc(f?.telefone || '')}" inputmode="tel" maxlength="40" placeholder="(22) 99999-9999" autocomplete="off"></label>
+      <label class="f w2">E-mail<input id="fo-email" type="email" value="${esc(f?.email || '')}" maxlength="120" autocomplete="off"></label>
+      <label class="f w2">O que fornece<input id="fo-cat" value="${esc(f?.categorias || '')}" maxlength="200" placeholder="Ex.: Reagentes de bioquímica, gasometria"></label>
+      <label class="f w3">Observação<input id="fo-obs" value="${esc(f?.observacao || '')}" maxlength="500" placeholder="Ex.: prazo de entrega, condições, representante"></label>
+    </div>
+    ${f && ed === String(f._id) ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Se mudar o nome, ele é trocado também nas notas fiscais e nos itens que usam este fornecedor.</p>` : ''}
+    <div id="fo-msg" class="delta-neg" role="alert" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="primary" data-act="fornSalvar" data-id="${f ? esc(f._id) : ''}" ${S.busy ? 'disabled' : ''}>${f ? 'Salvar' : 'Cadastrar fornecedor'}</button><button data-act="fornEdit" data-id="">Cancelar</button></div></td></tr>`;
+  const rows = lista.map(f => {
+    const k = norm(f.nome), ni = usoItens[k] || 0, nn = usoNotas[k] || 0;
+    const aberto = ed === String(f._id);
+    return `<tr class="${f.ativo === false ? 'inativo' : ''}${aberto ? ' aberta' : ''}"><td><b>${esc(f.nome)}</b>${f.categorias ? `<div class="muted" style="font-size:12px">${esc(f.categorias)}</div>` : ''}</td>
+      <td class="num nowrap-d">${f.cnpj ? esc(fmtCnpj(f.cnpj)) : '—'}</td>
+      <td>${esc(f.contato || '—')}</td>
+      <td class="nowrap-d">${f.telefone ? esc(f.telefone) : '—'}</td>
+      <td>${f.email ? `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : '—'}</td>
+      <td class="n">${ni}</td><td class="n">${nn}</td>
+      <td style="white-space:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${f.ativo !== false ? `<button class="ghost sm" data-act="fornEdit" data-id="${esc(f._id)}">Editar</button>` : ''}
+        <button type="button" class="switch" role="switch" aria-checked="${f.ativo !== false}" data-act="fornAtivo" data-id="${esc(f._id)}" aria-label="${f.ativo !== false ? 'Desativar' : 'Ativar'} ${esc(f.nome)}" title="${f.ativo !== false ? 'Ativo: desligue para desativar' : 'Desativado: ligue para reativar'}" ${S.busy ? 'disabled' : ''}><span class="knob"></span></button></span></td></tr>
+      ${aberto ? form(f) : ''}`;
+  }).join('');
+  return `<section class="stack" style="gap:10px">
+    <div class="row spread"><h3>Fornecedores <span class="muted" style="font-weight:400">(${todos.length - inativos} ativos${inativos ? ` · ${inativos} desativado${inativos === 1 ? '' : 's'}` : ''})</span></h3>
+      <button class="primary" data-act="fornEdit" data-id="__novo">+ Novo fornecedor</button></div>
+    <div class="row spread"><label class="switch-label sw-linha"><button type="button" class="switch" role="switch" aria-checked="${so}" data-act="fornSoInativos" aria-label="Exibir só os fornecedores desativados"><span class="knob"></span></button><span>Exibir só desativados <span class="muted">(${inativos})</span></span></label>
+      <input id="forn-q" type="search" data-fornq="1" placeholder="Buscar nome, CNPJ ou contato" value="${esc(S.fornQ || '')}" aria-label="Buscar fornecedor"></div>
+    <div class="tablewrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Telefone</th><th>E-mail</th><th class="n">Itens</th><th class="n">Notas</th><th>Ativo</th></tr></thead>
+      <tbody>${ed === '__novo' ? form(null) : ''}${rows || `<tr><td colspan="8" class="empty">${so ? 'Nenhum fornecedor desativado.' : q ? 'Nenhum fornecedor encontrado.' : 'Nenhum fornecedor cadastrado.'}</td></tr>`}</tbody></table></div>
+    <p class="muted" style="margin:0;font-size:12px">Itens e notas contam o uso nesta unidade. Fornecedor desativado sai das sugestões ao lançar notas e itens, mas continua no histórico. Ao cadastrar uma nota com um fornecedor novo, ele entra aqui automaticamente.</p>
+  </section>`;
+}
+async function fornSalvar(id){
+  if (!pode('usuarios') || S.busy) return;
+  const g = k => ($(k)?.value || '').trim();
+  const f = {nome:g('#fo-nome'), cnpj:g('#fo-cnpj'), contato:g('#fo-contato'), tel:g('#fo-tel'), email:g('#fo-email'), cat:g('#fo-cat'), obs:g('#fo-obs')};
+  const msg = $('#fo-msg'); const erro = t => { if (msg) msg.textContent = t; };
+  if (!f.nome) return erro('Informe o nome do fornecedor.');
+  if (f.cnpj && !cnpjValido(f.cnpj)) return erro('CNPJ inválido. Confira os 14 números.');
+  if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return erro('Confira o e-mail.');
+  if ((S.forns || []).some(x => norm(x.nome) === norm(f.nome) && String(x._id) !== String(id))) return erro(`Já existe um fornecedor chamado ${f.nome}.`);
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc('salvar_fornecedor', {p_id: id ? Number(id) : null, p_nome:f.nome, p_cnpj:soDigitos(f.cnpj), p_contato:f.contato, p_telefone:f.tel, p_email:f.email, p_categorias:f.cat, p_obs:f.obs});
+    if (error) throw (/salvar_fornecedor|schema cache|function/i.test(error.message || '') ? new Error('Para cadastrar fornecedores, rode o arquivo 14-cadastro-fornecedores.sql no Supabase.') : error);
+    toast(id ? 'Fornecedor atualizado.' : `Fornecedor ${f.nome} cadastrado.`); S.fornEdit = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+async function fornAtivo(id, ativo){
+  if (!pode('usuarios') || S.busy) return;
+  const f = (S.forns || []).find(x => String(x._id) === String(id)); if (!f) return;
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc('ativar_fornecedor', {p_id:Number(id), p_ativo:ativo});
+    if (error) throw (/ativar_fornecedor|schema cache|function/i.test(error.message || '') ? new Error('Para desativar fornecedores, rode o arquivo 14-cadastro-fornecedores.sql no Supabase.') : error);
+    toast(ativo ? `${f.nome} ativado de novo.` : `${f.nome} desativado. Para ver ou reativar, ligue “Exibir só desativados”.`); S.fornEdit = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
 }
 const unidadesDe = uid => S.vinculos.filter(v => v.usuario_id === uid).map(v => v.unidade_id);
 const nomeUnidade = id => (S.todasUnidades.find(u => u.id === id) || {}).nome || id;
@@ -1676,7 +1778,7 @@ async function usrUpdate(u, patch, msg, unidades){
 const usrById = id => S.usuarios.find(u => u._id === id);
 
 // ---------- QUEM ESTÁ ONLINE ----------
-const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
+const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro', usuarios:'Usuários'};
 const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
 let ultimoSinal = 0;
 async function heartbeat(forcar){
@@ -1739,8 +1841,8 @@ function labelTables(){
     }));
   });
 }
-const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', usuarios:'Usuários'};
-const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','bi','usuarios','auditoria'];
+const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro'};
+const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','bi','cadastro','auditoria'];
 function abasVisiveis(){
   return ABA_ORDEM.map(k => document.querySelector(`#tabs a[href="#${k}"]`)).filter(a => a && !a.hidden)
     .map(a => ({k:a.getAttribute('href').slice(1), ic:a.querySelector('svg')?.outerHTML || ''}));
@@ -1979,7 +2081,7 @@ async function carregar(){
     excluidaEm:n.excluida_em || null, excluidaPor:n.excluida_por || null, motivoExclusao:n.motivo_exclusao || ''}));
   // notas excluídas ficam guardadas, fora de totais, preços e BI; só aparecem com a chave "Exibir só excluídas"
   S.notasExcluidas = S.notas.filter(n => n.excluidaEm); S.notas = S.notas.filter(n => !n.excluidaEm);
-  S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome}));
+  S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome, cnpj:f.cnpj || '', contato:f.contato || '', telefone:f.telefone || '', email:f.email || '', categorias:f.categorias || '', observacao:f.observacao || '', ativo:f.ativo !== false}));
   // lotes vencidos ou perto de vencer (só alerta; precisa do arquivo 13 no banco)
   try { const v = await sb.rpc('validades', {p_unidade:S.unidade, p_dias:90}); S.validades = v.error ? null : (v.data || []); } catch(e) { S.validades = null; }
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
@@ -2062,7 +2164,7 @@ async function boot(){
   setInterval(async () => {
     if (!S.ready || !S.uid) return;
     heartbeat(true);
-    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'usuarios') render(); }
+    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'cadastro' && cadAba() === 'usuarios') render(); }
   }, 30000);
 }
 render();
