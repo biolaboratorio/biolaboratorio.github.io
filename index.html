@@ -184,7 +184,7 @@ tr.inativo td{color:var(--muted)}
 .switch:disabled{opacity:.5;cursor:wait}
 .switch-label{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.switch,.switch .knob{transition:none}}
-@media (max-width:860px){.switch{width:50px;height:30px}.switch .knob{width:24px;height:24px}.switch[aria-checked="true"] .knob{transform:translateX(20px)}}
+@media (max-width:860px){.switch{box-sizing:border-box;width:58px;height:40px;border:8px solid transparent;background-clip:padding-box}.switch[aria-checked="true"] .knob{transform:translateX(18px)}}
 /* BI */
 .bi-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .bi-filtros label.f{min-width:150px}
