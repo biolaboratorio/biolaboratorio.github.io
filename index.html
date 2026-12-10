@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Biolaboratório - Controle de Insumos</title>
+<title>Biolaboratório - Controle Laboratorial</title>
 <script>try { var t = localStorage.getItem('biolab-tema'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="logo.png">
@@ -449,7 +449,7 @@ tr.inativo td{color:var(--muted)}
 <section id="auth" class="auth" hidden>
   <div class="authcard">
     <div class="authbrand">
-      <div class="brand-row"><img class="logo logo-lg" src="logo.png" alt="Logo do Biolaboratório de Análises Clínicas" width="64" height="64"><h1>Biolaboratório<span class="h1-sub">Controle de Insumos</span></h1></div>
+      <div class="brand-row"><img class="logo logo-lg" src="logo.png" alt="Logo do Biolaboratório de Análises Clínicas" width="64" height="64"><h1>Biolaboratório<span class="h1-sub">Controle Laboratorial</span></h1></div>
     </div>
     <form id="form-entrar" class="stack" style="gap:12px" novalidate>
       <label class="f">Usuário<input id="li-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -472,7 +472,7 @@ tr.inativo td{color:var(--muted)}
 <div id="app" class="shell" hidden>
   <aside class="side">
     <div class="side-brand">
-      <div class="brand-row"><img class="logo" src="logo.png" alt="Logo do Biolaboratório de Análises Clínicas" width="44" height="44"><h1>Biolaboratório<span class="h1-sub">Controle de Insumos</span></h1></div>
+      <div class="brand-row"><img class="logo" src="logo.png" alt="Logo do Biolaboratório de Análises Clínicas" width="44" height="44"><h1>Biolaboratório<span class="h1-sub">Controle Laboratorial</span></h1></div>
       <span class="sub" id="sync">Conectando…</span>
     </div>
     <div id="unidade-side"></div>
@@ -2355,7 +2355,7 @@ function pintarSeletores(){
   const a = $('#unidade-side');
   if (a) a.innerHTML = S.unidades.length ? `<label class="f unidade-sel"><span>Unidade</span><select id="sel-unidade-side" data-unidade aria-label="Unidade">${S.unidades.map(u => `<option value="${esc(u.id)}" ${u.id === S.unidade ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></label>` : '';
   const u = unidadeAtual();
-  document.title = `${u ? u.nome + ' · ' : ''}Biolaboratório - Controle de Insumos`;
+  document.title = `${u ? u.nome + ' · ' : ''}Biolaboratório - Controle Laboratorial`;
 }
 async function trocarUnidade(id){
   if (!S.unidades.some(u => u.id === id) || id === S.unidade) return;

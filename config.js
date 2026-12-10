@@ -1,4 +1,4 @@
-// Configuração do Biolaboratório - Controle de Insumos.
+// Configuração do Biolaboratório - Controle Laboratorial.
 // Todas as unidades ficam na mesma base de dados (um projeto Supabase).
 // As unidades e o acesso de cada usuário são cadastrados dentro do sistema, na aba Usuários.
 window.INSUMOS_CONFIG = {
