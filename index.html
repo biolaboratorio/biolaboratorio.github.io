@@ -97,6 +97,12 @@ td.n,th.n{text-align:right}
 tbody tr:last-child td{border-bottom:0}
 tbody tr.click{cursor:pointer} tbody tr.click:hover td{background:var(--sunk)}
 tr.detail td{background:var(--sunk)}
+/* Linha expandida: fica marcada junto com o detalhe que ela abriu */
+tbody tr.aberta > td,tbody tr.aberta:hover > td{background:var(--accent-soft)}
+tbody tr.aberta > td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
+tbody tr.aberta > td:first-child{font-weight:600}
+tbody tr.aberta + tr.detail > td{background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface));box-shadow:inset 4px 0 0 var(--accent);border-bottom:2px solid var(--accent)}
+li.aberta{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent);border-radius:8px;padding-left:12px!important;padding-right:10px!important}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.crit{background:var(--crit-soft);color:var(--crit)} .pill.neu{background:var(--sunk);color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -335,6 +341,11 @@ tr.inativo td{color:var(--muted)}
   .upd-table > tbody > tr > td[data-cell="novo"]::before{margin:0}
   .upd-table input.qty{text-align:center}
   .tablewrap > table > tbody > tr.detail{display:block;background:var(--sunk);border-style:dashed;margin-top:-4px}
+  .tablewrap > table > tbody > tr.aberta{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+  .tablewrap > table > tbody > tr.aberta > td{background:transparent;box-shadow:none}
+  .tablewrap > table > tbody > tr.aberta + tr.detail{border:1px solid var(--accent);border-top:0;border-radius:0 0 12px 12px;margin-top:-10px;box-shadow:inset 4px 0 0 var(--accent);background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface))}
+  .tablewrap > table > tbody > tr.aberta + tr.detail > td{background:transparent;box-shadow:none;border:0}
+  .tablewrap > table > tbody > tr.aberta:has(+ tr.detail){border-radius:12px 12px 0 0;border-bottom-style:dashed}
   .tablewrap > table > tbody > tr.click{cursor:pointer}
   .tablewrap .tablewrap > table > tbody > tr{background:var(--surface);border-radius:12px;padding:10px 12px;margin-bottom:8px}
   .side-brand .sub .ghost{min-height:36px}
@@ -660,7 +671,7 @@ function histItem(a, open){
   const linhas = a.linhas || [];
   const cons = linhas.reduce((s,l) => s + (l.consumo>0 ? 1 : 0), 0);
   const isOpen = S.histOpen === a._id;
-  return `<li><div class="row spread"><span class="row" style="gap:8px">${capDot(a.categoria||'papelaria')}<b>${esc(MODO[a.modo]||a.modo)}</b> · ${esc(a.categoria ? CATNAME[a.categoria] : 'Várias categorias')}${a.nf ? ' · NF ' + esc(a.nf) : ''}</span>
+  return `<li class="${isOpen ? 'aberta' : ''}"><div class="row spread"><span class="row" style="gap:8px">${capDot(a.categoria||'papelaria')}<b>${esc(MODO[a.modo]||a.modo)}</b> · ${esc(a.categoria ? CATNAME[a.categoria] : 'Várias categorias')}${a.nf ? ' · NF ' + esc(a.nf) : ''}</span>
     <span class="muted">${fmtD(a.data)}${fmtH(a.criadoEm) ? ' às ' + fmtH(a.criadoEm) : ''}${nameOf(a.autor) ? ' · ' + esc(nameOf(a.autor)) : ''} · ${linhas.length} ite${linhas.length===1?'m':'ns'}${cons ? `, ${cons} com consumo` : ''} <button class="ghost sm" data-act="histToggle" data-id="${esc(a._id)}">${isOpen?'Ocultar':'Detalhes'}</button></span></div>
     ${isOpen ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="n">Antes</th><th class="n">Entrada</th><th class="n">Consumo</th><th class="n">Depois</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.antes)}</td><td class="n">${l.entrada?fmtN(l.entrada):'—'}</td><td class="n">${l.consumo!=null?fmtN(l.consumo):'—'}</td><td class="n"><b>${fmtN(l.depois)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}</li>`;
 }
@@ -792,7 +803,7 @@ function vNotas(){
   const rows = lista.map(n => {
     const t = notaTotal(n); const open = S.nfOpen === n._id;
     const conf = S.nfConfirm === n._id;
-    return `<tr class="click" data-act="nfToggle" data-id="${esc(n._id)}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
+    return `<tr class="click${open ? ' aberta' : ''}" data-act="nfToggle" data-id="${esc(n._id)}" aria-expanded="${open}"><td class="n" style="text-align:left">${fmtD(n.data)}</td><td class="num">${esc(n.numero)}</td><td>${esc(n.fornecedor||'—')}</td><td class="n">${(n.itens||[]).length}</td><td class="n">${fmtR(t)}</td><td>${n.lancadoEstoque ? '<span class="pill ok">Lançada</span>' : '<span class="pill neu">Só registro</span>'}</td><td>${n.anexoPath ? `<span class="clip" title="${esc(n.anexoNome || 'Arquivo anexado')}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span>Anexada</span></span>` : '—'}</td></tr>
     ${open ? `<tr class="detail"><td colspan="7"><div class="stack" style="gap:10px">
       ${n.obs ? `<div class="muted">${esc(n.obs)}</div>` : ''}
       ${totaisNotaHtml(n)}
@@ -1181,7 +1192,7 @@ function vPrecos(){
   }).filter(r => (!q || norm(r.nome).includes(q)) && (S.precoCat === 'todas' || r.cat === S.precoCat)).sort((a,b) => a.nome.localeCompare(b.nome));
   const subiram = list.filter(r => r.varp > 0).length;
   const chips = [['todas','Todas']].concat(CATS.map(c => [c.id, c.nome])).map(([id,nm]) => `<button class="chip" data-act="precoCat" data-cat="${id}" aria-pressed="${S.precoCat===id}">${id!=='todas'?capDot(id):''}${esc(nm)}</button>`).join('');
-  const rows = list.map(r => `<tr class="click" data-act="precoToggle" data-id="${esc(r.k)}"><td>${esc(r.nome)}</td><td>${r.cat ? `<span class="row" style="gap:6px">${capDot(r.cat)}${esc(CATNAME[r.cat])}</span>` : '<span class="muted">Fora do cadastro</span>'}</td><td>${esc(r.ult.forn||'—')}</td>
+  const rows = list.map(r => `<tr class="click${S.precoOpen === r.k ? ' aberta' : ''}" data-act="precoToggle" data-id="${esc(r.k)}" aria-expanded="${S.precoOpen === r.k}"><td>${esc(r.nome)}</td><td>${r.cat ? `<span class="row" style="gap:6px">${capDot(r.cat)}${esc(CATNAME[r.cat])}</span>` : '<span class="muted">Fora do cadastro</span>'}</td><td>${esc(r.ult.forn||'—')}</td>
     <td class="n"><b>${fmtR(r.ult.v)}</b></td><td class="n">${fmtD(r.ult.data)}</td><td class="n">${r.ant ? fmtR(r.ant.v) : '—'}</td>
     <td class="n">${r.varp == null ? '<span class="muted">—</span>' : `<span class="${r.varp>0?'delta-neg':'delta-pos'}">${r.varp>0?'▲ +':'▼ '}${fmtN(r.varp)}%</span>`}</td><td class="n">${r.n}</td></tr>
     ${S.precoOpen === r.k ? `<tr class="detail"><td colspan="8"><div class="tablewrap"><table><thead><tr><th>Data</th><th>NF</th><th>Fornecedor</th><th class="n">Qtd</th><th class="n">Valor unit.</th></tr></thead><tbody>${r.pts.map(p => `<tr><td>${fmtD(p.data)}</td><td class="num">${esc(p.nf)}</td><td>${esc(p.forn||'—')}</td><td class="n">${fmtN(p.q)}</td><td class="n">${fmtR(p.v)}</td></tr>`).join('')}</tbody></table></div></td></tr>` : ''}`).join('');
@@ -1219,7 +1230,7 @@ function vItens(){
     </div><div class="row" style="margin-top:12px"><button class="primary" data-act="itemSave" data-id="${esc(i?.id||'')}">${i ? 'Salvar item' : 'Adicionar item'}</button><button data-act="itemCancel">Cancelar</button><span id="ie-msg" class="delta-neg" role="alert"></span></div></td></tr>`;
   const rows = itens.map(i => {
     const st = status(i);
-    return `<tr class="${i.inativo ? 'inativo' : ''}"><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${i.inativo ? '<span class="pill neu">Desativado</span>' : pill(st)}</td>
+    return `<tr class="${i.inativo ? 'inativo' : ''}${ed === i.id ? ' aberta' : ''}"><td>${esc(i.nome)}${i.obs ? `<div class="muted" style="font-size:12px">${esc(i.obs)}</div>` : ''}</td><td>${esc(i.unidade||'')}</td><td>${esc(i.fornecedor||'—')}</td><td class="n">${fmtN(i.saldo)}</td><td class="n">${i.minimo==null||i.minimo===''?'<span class="muted">definir</span>':fmtN(i.minimo)}</td><td class="n">${fmtCob(cobertura(i))}</td><td>${i.inativo ? '<span class="pill neu">Desativado</span>' : pill(st)}</td>
       <td style="white-space:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${pode('itens') && !i.inativo ? `<button class="ghost sm" data-act="itemEdit" data-id="${esc(i.id)}">Editar</button>` : ''}
         ${pode('itens') ? chave(i.id, !i.inativo, (i.inativo ? 'Ativar ' : 'Desativar ') + i.nome, 'itemLiga') : ''}</span></td></tr>
       ${ed === i.id ? editRow(i) : ''}`;
@@ -1470,7 +1481,7 @@ function vUsuarios(){
 
   const rows = lista.map(u => {
     const isMe = u._id === S.uid, conf = S.usrConfirm === u._id, ed = S.usrEdit === u._id, sen = S.usrSenha === u._id;
-    return `<tr><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
+    return `<tr class="${ed || sen ? 'aberta' : ''}"><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
       <td><b>${esc(perfilNome(u.perfil))}</b></td>
       <td>${unidadesTexto(u)}</td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
@@ -1792,7 +1803,7 @@ function vAuditoria(){
     corpo = `<div class="row spread"><div class="muted">${lista.length} lançamento${lista.length===1?'':'s'} · ${nItens} movimentações de item${Object.keys(porUsr).length ? ' · ' + Object.entries(porUsr).sort((x,y)=>y[1]-x[1]).map(([n,c]) => `${esc(n)}: ${c}`).join(' · ') : ''}</div>
       <button class="sm" data-act="audCsv" ${lista.length ? '' : 'disabled'}>Exportar CSV</button></div>
       <div class="tablewrap"><table><thead><tr><th>Registrado em</th><th>Data de referência</th><th>Tipo</th><th>Categoria</th><th>NF</th><th>Usuário</th><th class="n">Itens</th><th></th></tr></thead><tbody>
-      ${lista.map(r => `<tr><td class="num">${fmtD(dataLocal(r.criadoEm))} ${fmtH(r.criadoEm)}</td><td>${fmtD(r.data)}</td><td><span class="pill ${r.modo==='estorno'||r.modo==='ajuste'?'warn':r.modo==='nf'?'ok':'neu'}">${esc(MODO[r.modo]||r.modo)}</span></td>
+      ${lista.map(r => `<tr class="${a.open === r._id ? 'aberta' : ''}"><td class="num">${fmtD(dataLocal(r.criadoEm))} ${fmtH(r.criadoEm)}</td><td>${fmtD(r.data)}</td><td><span class="pill ${r.modo==='estorno'||r.modo==='ajuste'?'warn':r.modo==='nf'?'ok':'neu'}">${esc(MODO[r.modo]||r.modo)}</span></td>
         <td>${r.categoria ? `<span class="row" style="gap:6px">${capDot(r.categoria)}${esc(CATNAME[r.categoria]||r.categoria)}</span>` : '—'}</td><td class="num">${esc(r.nf||'—')}</td><td>${esc(autorNome(r.autor))}</td><td class="n">${(r.linhas||[]).length}</td>
         <td><button class="ghost sm" data-act="audOpen" data-id="${esc(r._id)}">${a.open===r._id?'Ocultar':'Detalhes'}</button></td></tr>
         ${a.open === r._id ? `<tr class="detail"><td colspan="8"><div class="tablewrap"><table><thead><tr><th>Item</th><th class="n">Antes</th><th class="n">Entrada</th><th class="n">Consumo</th><th class="n">Depois</th></tr></thead><tbody>
