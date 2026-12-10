@@ -202,7 +202,7 @@ tr.inativo td{color:var(--muted)}
 .passo.recusa .bola{background:var(--crit);color:#fff} .passo.recusa{border-color:var(--crit)}
 .ped-acoes{gap:8px;align-items:flex-start}
 .fn-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-@media (max-width:860px){.passos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.passos{grid-template-columns:minmax(0,1fr)!important}}
 @media (min-width:861px){.nowrap-d{white-space:nowrap}}
 .cad-abas .chip[aria-pressed="true"]{font-weight:600}
 .nf-confere{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;margin-top:-4px}
@@ -872,7 +872,7 @@ async function pedEtapa(fn, id, args, ok){
   S.busy = true; render();
   try {
     const {error} = await sb.rpc(fn, {p_unidade:S.unidade, p_id:Number(id), ...args});
-    if (error) throw error;
+    if (error) throw (fn === 'cancelar_pedido' && /não pode mais ser cancelado|Só quem fez o pedido \(ou/i.test(error.message || '') ? new Error('Para cancelar pedidos autorizados ou já pedidos ao fornecedor, rode o arquivo 17-cancelar-pedido.sql no Supabase.') : error);
     toast(`Pedido nº ${id}: ${ok}`); S.pedAcao = null;
     await carregar();
   } catch(e) { dbErr(e); }
@@ -888,16 +888,15 @@ function pedParaNota(id){
 }
 function pedPassos(p){
   const quem = (id, em) => id || em ? `${esc(nameOf(id) || '—')}${em ? ` · ${fmtD(dataLocal(em))} ${fmtH(em)}` : ''}` : '';
-  const fim = p.status === 'recusado' || p.status === 'cancelado';
   const passo = (n, titulo, feito, info, atual) => `<li class="passo${feito ? ' feito' : ''}${atual ? ' atual' : ''}"><span class="bola">${feito ? '✓' : n}</span><div><b>${titulo}</b><div class="muted">${info || (atual ? 'Aguardando' : '&nbsp;')}</div></div></li>`;
-  const aut = ['autorizado','pedido_fornecedor'].includes(p.status);
-  return `<ol class="passos">
-    ${passo(1, 'Solicitado', true, quem(p.solicitado_por, p.solicitado_em))}
-    ${p.status === 'recusado' ? `<li class="passo recusa"><span class="bola">✕</span><div><b>Recusado</b><div class="muted">${quem(p.analisado_por, p.analisado_em)}</div></div></li>`
-      : passo(2, 'Autorizado', aut, aut ? quem(p.analisado_por, p.analisado_em) : '', p.status === 'solicitado')}
-    ${p.status === 'cancelado' ? `<li class="passo recusa"><span class="bola">✕</span><div><b>Cancelado</b><div class="muted">${quem(p.cancelado_por, p.cancelado_em)}</div></div></li>`
-      : fim ? '' : passo(3, 'Pedido ao fornecedor', p.status === 'pedido_fornecedor', p.status === 'pedido_fornecedor' ? quem(p.pedido_por, p.pedido_em) + (p.fornecedor ? ` · ${esc(p.fornecedor)}` : '') : '', p.status === 'autorizado')}
-  </ol>`;
+  const x = (titulo, info) => `<li class="passo recusa"><span class="bola">✕</span><div><b>${titulo}</b><div class="muted">${info}</div></div></li>`;
+  const autorizado = p.status !== 'recusado' && !!p.analisado_em, pedido = !!p.pedido_em;
+  const ps = [passo(1, 'Solicitado', true, quem(p.solicitado_por, p.solicitado_em))];
+  if (p.status === 'recusado') ps.push(x('Recusado', quem(p.analisado_por, p.analisado_em)));
+  else if (autorizado || p.status !== 'cancelado') ps.push(passo(2, 'Autorizado', autorizado, autorizado ? quem(p.analisado_por, p.analisado_em) : '', p.status === 'solicitado'));
+  if (pedido || ['autorizado','pedido_fornecedor'].includes(p.status)) ps.push(passo(3, 'Pedido ao fornecedor', pedido, pedido ? quem(p.pedido_por, p.pedido_em) + (p.fornecedor ? ` · ${esc(p.fornecedor)}` : '') : '', p.status === 'autorizado'));
+  if (p.status === 'cancelado') ps.push(x('Cancelado', quem(p.cancelado_por, p.cancelado_em)));
+  return `<ol class="passos" style="grid-template-columns:repeat(${ps.length},minmax(0,1fr))">${ps.join('')}</ol>`;
 }
 function vPedidos(){
   const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Material</h2>
@@ -935,7 +934,7 @@ function vPedidos(){
       const b = [];
       if (p.status === 'solicitado' && podeEtapa('autorizar') && !ac) b.push(`<button class="primary sm" data-act="pedAutorizar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Autorizar</button><button class="danger sm" data-act="pedAcao" data-acao="recusar" data-id="${id}">Recusar</button>`);
       if (p.status === 'autorizado' && podeEtapa('fornecedor') && !ac) b.push(`<button class="primary sm" data-act="pedAcao" data-acao="fornecedor" data-id="${id}">Informar pedido ao fornecedor</button>`);
-      if (['solicitado','autorizado'].includes(p.status) && pode('pedir') && (souDono || perfilAtual() === 'admin') && !ac) b.push(`<button class="ghost sm" data-act="pedAcao" data-acao="cancelar" data-id="${id}" style="color:var(--crit)">Cancelar pedido</button>`);
+      if (['solicitado','autorizado','pedido_fornecedor'].includes(p.status) && !p.nota_id && (souDono || podeEtapa('autorizar') || podeEtapa('fornecedor')) && !ac) b.push(`<button class="ghost sm" data-act="pedAcao" data-acao="cancelar" data-id="${id}" style="color:var(--crit)">Cancelar pedido</button>`);
       if (p.status === 'pedido_fornecedor') b.push(p.nota_id ? (podeVer('notas') ? `<button class="sm" data-act="pedVerNota" data-nota="${esc(p.nota_id)}">Ver NF ${esc(notaNum(p.nota_id) || '')}</button>` : '<span class="pill ok">Nota fiscal lançada</span>')
         : pode('notas') ? `<button class="primary sm" data-act="pedNota" data-id="${id}">Lançar nota fiscal deste pedido</button>` : '');
       const motivoBox = (rot, act, btn) => `<div class="stack" style="gap:8px;flex:1"><label class="f">${rot}<textarea id="ped-motivo" rows="2" maxlength="500"></textarea></label>
