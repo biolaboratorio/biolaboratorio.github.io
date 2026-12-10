@@ -191,6 +191,18 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+.nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--crit);color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+#bottomnav a{position:relative} #bottomnav .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
+.ped-info{font-size:12px;margin-top:4px;min-height:18px} .ped-estoque{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ped-lines td:first-child{width:60%}
+.passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.passo{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+.passo .bola{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sunk);color:var(--muted);font-weight:700}
+.passo.feito .bola{background:var(--ok);color:#fff} .passo.atual{border-color:var(--warn)} .passo.atual .bola{background:var(--warn-soft);color:var(--warn)}
+.passo.recusa .bola{background:var(--crit);color:#fff} .passo.recusa{border-color:var(--crit)}
+.ped-acoes{gap:8px;align-items:flex-start}
+.fn-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+@media (max-width:860px){.passos{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:861px){.nowrap-d{white-space:nowrap}}
 .cad-abas .chip[aria-pressed="true"]{font-weight:600}
 .nf-confere{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;margin-top:-4px}
@@ -455,6 +467,7 @@ tr.inativo td{color:var(--muted)}
       <a href="#painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></a>
       <a href="#atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>Atualização de Estoque</span></a>
       <a href="#itens"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Itens</span></a>
+      <a href="#pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>Solicitação de Pedido</span></a>
       <a href="#notas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-8"/><path d="M16 12h-8"/><path d="M13 16h-5"/></svg><span>Notas Fiscais</span></a>
       <a href="#precos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg><span>Preços</span></a>
       <a href="#bi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg><span>BI</span></a>
@@ -485,22 +498,23 @@ const CATS = [
   {id:'papelaria', nome:'Papelaria'},
 ];
 const CATNAME = Object.fromEntries(CATS.map(c => [c.id, c.nome]));
-const ROUTES = ['painel','atualizar','notas','precos','bi','itens','auditoria','cadastro'];
+const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','auditoria','cadastro'];
 const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedores','Fornecedores']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
-  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem) e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
-  consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
+  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem), faz Solicitação de Pedido e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
+  consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Solicitação de Pedido, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
 };
 const PERMS = {
-  admin:    {lancar:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
-  operador: {lancar:1},
+  admin:    {lancar:1, pedir:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
+  operador: {lancar:1, pedir:1},
   consulta: {},
 };
 // Linhas da tabela "O que pode fazer" na aba Usuários ('ver' vale para todos; 'verFin' para Administrador e Consulta)
 const ACOES = [
   ['ver', 'Ver o Painel, os Itens e o histórico de contagens'],
   ['lancar', 'Lançar a Atualização de Estoque (contagem)'],
+  ['pedir', 'Fazer Solicitação de Pedido (etapa 1) e cancelar os próprios pedidos'],
   ['verFin', 'Ver Notas Fiscais, Preços e valores em R$, e abrir os anexos'],
   ['notas', 'Cadastrar e editar notas fiscais e anexar arquivos'],
   ['excluirNota', 'Excluir notas fiscais (com motivo; a nota fica guardada)'],
@@ -609,8 +623,10 @@ function render(){
   const r = route();
   if (!S.ready) return;
   document.querySelectorAll('#tabs a').forEach(a => { a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'); a.hidden = !podeVer(a.getAttribute('href').slice(1)); });
+  const pb = pedidosPendentes(); const na = $('#tabs a[href="#pedidos"]');
+  if (na) { let bd = na.querySelector('.nav-badge'); if (!bd) { bd = document.createElement('i'); bd.className = 'nav-badge'; na.appendChild(bd); } bd.textContent = pb || ''; bd.hidden = !pb; bd.title = pb ? `${pb} pedido${pb === 1 ? '' : 's'} aguardando você` : ''; }
   const v = $('#view');
-  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, bi:vBI, auditoria:vAuditoria, cadastro:vCadastro};
+  const views = {painel:vPainel, atualizar:vAtualizar, notas:vNotas, precos:vPrecos, itens:vItens, bi:vBI, auditoria:vAuditoria, cadastro:vCadastro, pedidos:vPedidos};
   v.innerHTML = accessNotice() + (podeVer(r) ? views[r]() : `<div class="panel empty">Seu perfil não tem acesso a esta área. <a href="#painel">Voltar ao painel</a></div>`);
   $('#savebar-slot').innerHTML = r === 'atualizar' && pode('lancar') ? savebarUpd() : '';
   renderMe();
@@ -812,6 +828,147 @@ async function updSave(){
   } catch(e) { S.busy = false; dbErr(e); refreshUpdTotals(); }
 }
 // ---------- NOTAS FISCAIS ----------
+// ---------- SOLICITAÇÃO DE PEDIDO ----------
+const PED_ST = {solicitado:['Solicitado','warn'], autorizado:['Autorizado','ok'], pedido_fornecedor:['Pedido ao fornecedor','ok'], recusado:['Recusado','crit'], cancelado:['Cancelado','neu']};
+function eu(){ return meuCadastro() || {}; }
+function podeEtapa(etapa){ const u = eu(); if (u.ativo === false) return false; return perfilAtual() === 'admin' || (etapa === 'autorizar' ? !!u.podeAutorizar : etapa === 'fornecedor' ? !!u.podeFornecedor : false); }
+function pedidosPendentes(){
+  if (!Array.isArray(S.pedidos)) return 0;
+  return S.pedidos.filter(p => (p.status === 'solicitado' && podeEtapa('autorizar')) || (p.status === 'autorizado' && podeEtapa('fornecedor'))
+    || (p.status === 'pedido_fornecedor' && !p.nota_id && pode('notas'))).length;
+}
+function pedDraft(){ if (!S.ped) S.ped = {linhas:[{ref:'', qtd:''}]}; return S.ped; }
+function pedInfo(ref){
+  if (!ref || !ref.trim()) return '&nbsp;';
+  const it = lookupRef(ref);
+  if (!it) return '<span class="delta-neg">Escolha um item da lista (só itens cadastrados e ativos).</span>';
+  const st = status(it);
+  return `<span class="ped-estoque">Estoque atual: <b>${fmtN(it.saldo)} ${esc(it.unidade || '')}</b>${it.minimo != null && it.minimo !== '' ? ` · mínimo ${fmtN(it.minimo)}` : ''} ${pill(st)}</span>`;
+}
+async function pedEnviar(){
+  if (!pode('pedir') || S.busy) return;
+  const d = pedDraft(), msg = $('#ped-msg-novo'); const erro = t => { if (msg) msg.textContent = t; };
+  const itens = [], vistos = new Set();
+  for (const l of d.linhas) {
+    if (!l.ref.trim() && !l.qtd) continue;
+    const it = lookupRef(l.ref); const q = parseNum(l.qtd);
+    if (!it) return erro(`“${l.ref.trim() || 'linha sem item'}” não é um item cadastrado. Escolha o item na lista.`);
+    if (q == null || isNaN(q) || !(q > 0)) return erro(`Informe a quantidade de ${it.nome}.`);
+    if (vistos.has(it.id)) return erro(`${it.nome} aparece duas vezes. Junte as quantidades numa linha só.`);
+    vistos.add(it.id); itens.push({itemId:it.id, qtd:q});
+  }
+  if (!itens.length) return erro('Adicione pelo menos um item com a quantidade.');
+  S.busy = true; render();
+  try {
+    const {data, error} = await sb.rpc('criar_pedido', {p_unidade:S.unidade, p_itens:itens});
+    if (error) throw (/criar_pedido|schema cache|function/i.test(error.message || '') ? new Error('Para usar a Solicitação de Pedido, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
+    toast(`Pedido nº ${data} enviado. Status: Solicitado.`); S.ped = null; S.pedOpen = String(data); S.pedFiltro = 'todos';
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+async function pedEtapa(fn, id, args, ok){
+  if (S.busy) return;
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc(fn, {p_unidade:S.unidade, p_id:Number(id), ...args});
+    if (error) throw error;
+    toast(`Pedido nº ${id}: ${ok}`); S.pedAcao = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+function pedParaNota(id){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p || !pode('notas')) return;
+  const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return (it?.nome || l.nome) + ' — ' + (CATNAME[l.categoria] || ''); };
+  S.nf = {editId:null, pedidoId:String(p.id), numero:'', data:today(), fornecedor:p.fornecedor || '', obs:`Pedido nº ${p.id}`, total:'', entrada:true,
+    linhas:(p.itens || []).map(l => ({ref:ref(l), qtd:String(l.qtd).replace('.', ','), vu:'', lote:'', val:''}))};
+  S.nfSoExcluidas = false; location.hash = 'notas';
+  setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
+}
+function pedPassos(p){
+  const quem = (id, em) => id || em ? `${esc(nameOf(id) || '—')}${em ? ` · ${fmtD(dataLocal(em))} ${fmtH(em)}` : ''}` : '';
+  const fim = p.status === 'recusado' || p.status === 'cancelado';
+  const passo = (n, titulo, feito, info, atual) => `<li class="passo${feito ? ' feito' : ''}${atual ? ' atual' : ''}"><span class="bola">${feito ? '✓' : n}</span><div><b>${titulo}</b><div class="muted">${info || (atual ? 'Aguardando' : '&nbsp;')}</div></div></li>`;
+  const aut = ['autorizado','pedido_fornecedor'].includes(p.status);
+  return `<ol class="passos">
+    ${passo(1, 'Solicitado', true, quem(p.solicitado_por, p.solicitado_em))}
+    ${p.status === 'recusado' ? `<li class="passo recusa"><span class="bola">✕</span><div><b>Recusado</b><div class="muted">${quem(p.analisado_por, p.analisado_em)}</div></div></li>`
+      : passo(2, 'Autorizado', aut, aut ? quem(p.analisado_por, p.analisado_em) : '', p.status === 'solicitado')}
+    ${p.status === 'cancelado' ? `<li class="passo recusa"><span class="bola">✕</span><div><b>Cancelado</b><div class="muted">${quem(p.cancelado_por, p.cancelado_em)}</div></div></li>`
+      : fim ? '' : passo(3, 'Pedido ao fornecedor', p.status === 'pedido_fornecedor', p.status === 'pedido_fornecedor' ? quem(p.pedido_por, p.pedido_em) + (p.fornecedor ? ` · ${esc(p.fornecedor)}` : '') : '', p.status === 'autorizado')}
+  </ol>`;
+}
+function vPedidos(){
+  const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Pedido</h2>
+    <p class="muted" style="margin:6px 0 0;max-width:80ch">1. Solicitado → 2. Autorizado → 3. Pedido ao fornecedor. ${pode('notas') ? 'Depois da etapa 3, lance a nota fiscal direto do pedido.' : ''}</p></div>`;
+  if (!Array.isArray(S.pedidos)) return `<div class="stack">${head}<div class="panel empty">A Solicitação de Pedido ainda não está ativada no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 15-solicitacao-pedido.sql no Supabase.' : 'Avise o Administrador.'}</div></div>`;
+  const d = pedDraft();
+  const minhas = [];
+  const nAut = S.pedidos.filter(p => p.status === 'solicitado').length, nForn = S.pedidos.filter(p => p.status === 'autorizado').length, nNota = S.pedidos.filter(p => p.status === 'pedido_fornecedor' && !p.nota_id).length;
+  if (podeEtapa('autorizar') && nAut) minhas.push(`<b>${nAut}</b> aguardando sua autorização`);
+  if (podeEtapa('fornecedor') && nForn) minhas.push(`<b>${nForn}</b> autorizado${nForn === 1 ? '' : 's'} para pedir ao fornecedor`);
+  if (pode('notas') && nNota) minhas.push(`<b>${nNota}</b> pedido${nNota === 1 ? '' : 's'} ao fornecedor sem nota fiscal lançada`);
+  const form = pode('pedir') ? `<section class="panel stack" style="gap:12px" id="ped-form"><h3>Nova solicitação</h3>
+    <div class="tablewrap"><table class="lines ped-lines"><thead><tr><th>Item</th><th class="n">Quantidade</th><th></th></tr></thead><tbody>
+      ${d.linhas.map((l, i) => `<tr><td><input list="dl-itens" id="ped-ref-${i}" data-ped="ref" data-i="${i}" value="${esc(l.ref)}" placeholder="Digite e escolha o item" aria-label="Item ${i+1}">
+        <div id="ped-info-${i}" class="ped-info" aria-live="polite">${pedInfo(l.ref)}</div></td>
+        <td><input class="qty" id="ped-qtd-${i}" data-ped="qtd" data-i="${i}" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade ${i+1}"></td>
+        <td><button class="ghost sm" data-act="pedDelLine" data-i="${i}" aria-label="Remover linha">Remover</button></td></tr>`).join('')}
+      </tbody><tfoot><tr><td><button class="sm" data-act="pedAddLine">+ Adicionar item</button></td><td></td><td></td></tr></tfoot></table></div>
+    <div class="row spread"><span id="ped-msg-novo" class="delta-neg" role="alert"></span><button class="primary" data-act="pedEnviar" ${S.busy ? 'disabled' : ''}>Enviar solicitação</button></div>
+  </section>` : '';
+  const f = S.pedFiltro || 'todos';
+  const cont = st => S.pedidos.filter(p => p.status === st).length;
+  const chips = [['todos','Todos', S.pedidos.length]].concat(Object.entries(PED_ST).map(([k, [nm]]) => [k, nm, cont(k)]))
+    .map(([k, nm, n]) => `<button class="chip" data-act="pedFiltro" data-cat="${k}" aria-pressed="${f === k}">${esc(nm)} <span class="muted">${n}</span></button>`).join('');
+  const lista = S.pedidos.filter(p => f === 'todos' || p.status === f);
+  const notaNum = id => (S.notas.find(n => n._id === id) || {}).numero;
+  const rows = lista.map(p => {
+    const id = String(p.id), open = S.pedOpen === id, [stNome, stCls] = PED_ST[p.status] || [p.status, 'neu'];
+    const itens = p.itens || [];
+    const resumo = itens.slice(0, 2).map(l => esc(l.nome)).join(', ') + (itens.length > 2 ? ` e mais ${itens.length - 2}` : '');
+    const ac = S.pedAcao && S.pedAcao.id === id ? S.pedAcao.acao : null;
+    const souDono = p.solicitado_por === S.uid;
+    let acoes = '';
+    if (open) {
+      const b = [];
+      if (p.status === 'solicitado' && podeEtapa('autorizar') && !ac) b.push(`<button class="primary sm" data-act="pedAutorizar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Autorizar</button><button class="danger sm" data-act="pedAcao" data-acao="recusar" data-id="${id}">Recusar</button>`);
+      if (p.status === 'autorizado' && podeEtapa('fornecedor') && !ac) b.push(`<button class="primary sm" data-act="pedAcao" data-acao="fornecedor" data-id="${id}">Informar pedido ao fornecedor</button>`);
+      if (['solicitado','autorizado'].includes(p.status) && pode('pedir') && (souDono || perfilAtual() === 'admin') && !ac) b.push(`<button class="ghost sm" data-act="pedAcao" data-acao="cancelar" data-id="${id}" style="color:var(--crit)">Cancelar pedido</button>`);
+      if (p.status === 'pedido_fornecedor') b.push(p.nota_id ? (podeVer('notas') ? `<button class="sm" data-act="pedVerNota" data-nota="${esc(p.nota_id)}">Ver NF ${esc(notaNum(p.nota_id) || '')}</button>` : '<span class="pill ok">Nota fiscal lançada</span>')
+        : pode('notas') ? `<button class="primary sm" data-act="pedNota" data-id="${id}">Lançar nota fiscal deste pedido</button>` : '');
+      const motivoBox = (rot, act, btn) => `<div class="stack" style="gap:8px;flex:1"><label class="f">${rot}<textarea id="ped-motivo" rows="2" maxlength="500"></textarea></label>
+        <div id="ped-msg" class="delta-neg" role="alert"></div><div class="row"><button class="danger sm" data-act="${act}" data-id="${id}" ${S.busy ? 'disabled' : ''}>${btn}</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
+      if (ac === 'recusar') b.push(motivoBox('Motivo da recusa (obrigatório)', 'pedRecusar', 'Recusar pedido'));
+      if (ac === 'cancelar') b.push(motivoBox('Motivo do cancelamento (obrigatório)', 'pedCancelar', 'Cancelar pedido'));
+      if (ac === 'fornecedor') b.push(`<div class="form" style="flex:1"><label class="f w2">Fornecedor<input id="ped-forn" list="dl-forn" maxlength="120" placeholder="Para quem foi pedido (opcional)"></label>
+        <label class="f w2">Observação<input id="ped-obs" maxlength="500" placeholder="Ex.: pedido por e-mail, nº do orçamento, previsão de entrega"></label>
+        <div class="row" style="grid-column:1/-1"><button class="primary sm" data-act="pedFornecedor" data-id="${id}" ${S.busy ? 'disabled' : ''}>Confirmar pedido ao fornecedor</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`);
+      acoes = b.filter(Boolean).join('');
+    }
+    return `<tr class="click${open ? ' aberta' : ''}" data-act="pedToggle" data-id="${id}" aria-expanded="${open}"><td class="num"><b>${id}</b></td><td>${fmtD(dataLocal(p.solicitado_em))} <span class="muted">${fmtH(p.solicitado_em)}</span></td>
+      <td>${esc(nameOf(p.solicitado_por) || '—')}</td><td>${itens.length} · <span class="muted">${resumo}</span></td>
+      <td><span class="pill ${stCls}">${esc(stNome)}</span>${p.nota_id ? ' <span class="pill neu">NF lançada</span>' : ''}</td></tr>
+      ${open ? `<tr class="detail"><td colspan="5"><div class="stack" style="gap:12px">
+        ${pedPassos(p)}
+        ${p.motivo ? `<div class="motivo-exc"><div><b>Motivo ${p.status === 'recusado' ? 'da recusa' : 'do cancelamento'}:</b> ${esc(p.motivo)}</div></div>` : ''}
+        ${p.obs_fornecedor ? `<div class="muted">Observação do pedido ao fornecedor: ${esc(p.obs_fornecedor)}</div>` : ''}
+        <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Qtd pedida</th><th class="n">Estoque no pedido</th><th class="n">Estoque agora</th></tr></thead><tbody>
+          ${itens.map(l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return `<tr><td>${esc(l.nome)}</td><td><span class="row" style="gap:6px">${capDot(l.categoria)}${esc(CATNAME[l.categoria] || '')}</span></td><td class="n"><b>${fmtN(l.qtd)}</b> <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.saldo)}</td><td class="n">${it ? fmtN(it.saldo) : '<span class="muted">desativado</span>'}</td></tr>`; }).join('')}
+        </tbody></table></div>
+        ${acoes ? `<div class="row ped-acoes">${acoes}</div>` : ''}
+      </div></td></tr>` : ''}`;
+  }).join('');
+  return `<div class="stack">${head}
+    ${minhas.length ? `<div class="notice">Para você: ${minhas.join(' · ')}.</div>` : ''}
+    ${form}
+    <section class="stack" style="gap:10px">
+      <div class="row spread"><h3>Pedidos <span class="muted" style="font-weight:400">(${lista.length})</span></h3><div class="chips">${chips}</div></div>
+      <div class="tablewrap"><table><thead><tr><th>Nº</th><th>Solicitado em</th><th>Solicitante</th><th>Itens</th><th>Status</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum pedido ${f === 'todos' ? 'ainda' : 'neste status'}.</td></tr>`}</tbody></table></div>
+    </section></div>`;
+}
 function nfDraft(){ if (!S.nf) S.nf = {editId:null, numero:'', data:today(), fornecedor:'', obs:'', total:'', entrada:true, linhas:[{ref:'',qtd:'',vu:'',lote:'',val:''}]}; return S.nf; }
 function lookupRef(ref){
   const r = norm(ref).trim(); if (!r) return null;
@@ -869,7 +1026,8 @@ function vNotas(){
     <div><div class="eyebrow">Compras</div><h2>Notas Fiscais</h2></div>
     ${notasKpis()}
     ${pode('notas') ? `<section class="panel stack" style="gap:14px" id="nf-form">
-      <div class="row spread"><h3>${d.editId ? 'Editar nota fiscal' : 'Cadastrar nota fiscal'}</h3>${d.editId ? `<button class="sm" data-act="nfNew">Cancelar edição</button>` : ''}</div>
+      <div class="row spread"><h3>${d.editId ? 'Editar nota fiscal' : 'Cadastrar nota fiscal'}</h3>${d.editId ? `<button class="sm" data-act="nfNew">Cancelar edição</button>` : d.pedidoId ? `<button class="sm" data-act="nfNew">Limpar</button>` : ''}</div>
+      ${d.pedidoId ? `<div class="notice">Nota a partir do <b>Pedido nº ${esc(d.pedidoId)}</b>: os itens e as quantidades vieram do pedido. Confira com a nota, preencha número, valores, lote e validade.</div>` : ''}
       <div class="form">
         <label class="f">Número da NF<input id="nf-numero" data-nf="numero" value="${esc(d.numero)}" inputmode="numeric" placeholder="175177"></label>
         <label class="f">Data de emissão<input id="nf-data" type="date" data-nf="data" value="${esc(d.data)}"></label>
@@ -1213,6 +1371,10 @@ async function nfSave(){
     if (error) throw error;
     toast(`NF ${d.numero.trim()} ${d.editId ? 'atualizada' : 'cadastrada'}${d.entrada ? ' e lançada no estoque' : ''}.`);
     if (d.arquivo) { try { await enviarAnexo(id, d.arquivo); } catch(e) { toast('A nota foi salva, mas o arquivo não foi anexado: ' + (e.message || 'erro ao enviar') + '. Tente anexar de novo pela lista.'); } }
+    if (d.pedidoId && !d.editId) {
+      const {error:ev} = await sb.rpc('vincular_nota_pedido', {p_unidade:S.unidade, p_id:Number(d.pedidoId), p_nota:id});
+      if (ev) toast('A nota foi salva, mas não foi ligada ao pedido: ' + (ev.message || 'erro'));
+    }
     S.nf = null; S.nfOpen = id;
     await carregar();
   } catch(e) { dbErr(e); }
@@ -1367,6 +1529,20 @@ document.addEventListener('click', e => {
     case 'nfDelLine': S.nf.linhas.splice(+b.dataset.i, 1); if (!S.nf.linhas.length) S.nf.linhas.push({ref:'',qtd:'',vu:'',lote:'',val:''}); break;
     case 'nfSave': nfSave(); return;
     case 'nfNew': S.nf = null; break;
+    case 'pedAddLine': pedDraft().linhas.push({ref:'', qtd:''}); render(); $(`#ped-ref-${S.ped.linhas.length-1}`)?.focus(); return;
+    case 'pedDelLine': pedDraft().linhas.splice(+b.dataset.i, 1); if (!S.ped.linhas.length) S.ped.linhas.push({ref:'', qtd:''}); break;
+    case 'pedEnviar': pedEnviar(); return;
+    case 'pedToggle': if (e.target.closest('button,a,input,textarea')) return; S.pedOpen = S.pedOpen === id ? null : id; S.pedAcao = null; break;
+    case 'pedFiltro': S.pedFiltro = b.dataset.cat; S.pedOpen = null; break;
+    case 'pedAcao': S.pedAcao = b.dataset.acao ? {id, acao:b.dataset.acao} : null; break;
+    case 'pedAutorizar': pedEtapa('analisar_pedido', id, {p_autorizar:true, p_motivo:''}, 'Pedido autorizado.'); return;
+    case 'pedRecusar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Escreva o motivo da recusa (pelo menos 5 letras).'; return; }
+      pedEtapa('analisar_pedido', id, {p_autorizar:false, p_motivo:m}, 'Pedido recusado.'); return; }
+    case 'pedCancelar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Escreva o motivo do cancelamento (pelo menos 5 letras).'; return; }
+      pedEtapa('cancelar_pedido', id, {p_motivo:m}, 'Pedido cancelado.'); return; }
+    case 'pedFornecedor': pedEtapa('pedido_ao_fornecedor', id, {p_fornecedor:($('#ped-forn')?.value || '').trim(), p_obs:($('#ped-obs')?.value || '').trim()}, 'Pedido ao fornecedor registrado.'); return;
+    case 'pedNota': pedParaNota(id); return;
+    case 'pedVerNota': S.nfOpen = b.dataset.nota; S.nfSoExcluidas = false; location.hash = 'notas'; return;
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
     case 'nfConfirm': S.nfConfirm = id || null; S.nfMotivo = ''; break;
     case 'valFiltro': S.valFiltro = b.dataset.cat; break;
@@ -1419,7 +1595,8 @@ document.addEventListener('click', e => {
     case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
       usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`, [...new Set([...unidadesDe(u._id), S.unidade])]); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
-      usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.', marcadas('ue-un')); return; }
+      { const fn = funcoesDe('ue-fn'); usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.', marcadas('ue-un'),
+        fn.aut !== !!u.podeAutorizar || fn.forn !== !!u.podeFornecedor ? fn : null); } return; }
     case 'usrAtivo': { const u = usrById(id); if (!u || !pode('usuarios') || id === S.uid) return;
       usrUpdate(u, {ativo: u.ativo === false}, u.ativo === false ? 'Acesso reativado.' : 'Acesso desativado.'); return; }
     case 'usrSenhaSalvar': { if (!pode('usuarios')) return; const s = $('#us-senha')?.value || '';
@@ -1447,6 +1624,10 @@ document.addEventListener('input', e => {
     if (t.dataset.i != null) { S.nf.linhas[+t.dataset.i][k] = t.value; if (k !== 'ref') nfTotalsRefresh(); }
     else if (k === 'entrada') S.nf.entrada = t.checked; else { S.nf[k] = t.value; if (k === 'total') nfTotalsRefresh(); }
   } else if (t.dataset.motivo) { S.nfMotivo = t.value; const m = $('#nf-motivo-msg'); if (m) m.textContent = '';
+  } else if (t.dataset.ped) {
+    const i = +t.dataset.i, k = t.dataset.ped; pedDraft().linhas[i][k] = t.value;
+    if (k === 'ref') { const h = $(`#ped-info-${i}`); if (h) h.innerHTML = pedInfo(t.value); }
+    const m = $('#ped-msg-novo'); if (m) m.textContent = '';
   } else if (t.dataset.nff) {
     S.nfFiltro[t.dataset.nff] = t.value; if (t.tagName === 'SELECT') { t.blur(); render(); } else searchRerender(t, '#nf-f-q');
   } else if (t.dataset.preco) { S.precoQ = t.value; searchRerender(t, '#preco-q'); }
@@ -1543,7 +1724,7 @@ function vUsuarios(){
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
-      ${matrix}</section>`;
+      ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Pedido) e <b>Informar pedido ao fornecedor</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
   const head = `<div><p class="muted" style="margin:0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
   if (!admin) return `<div class="stack">${head}${perfisCard}</div>`;
 
@@ -1563,7 +1744,7 @@ function vUsuarios(){
   const rows = lista.map(u => {
     const isMe = u._id === S.uid, conf = S.usrConfirm === u._id, ed = S.usrEdit === u._id, sen = S.usrSenha === u._id;
     return `<tr class="${ed || sen ? 'aberta' : ''}"><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
-      <td><b>${esc(perfilNome(u.perfil))}</b></td>
+      <td><b>${esc(perfilNome(u.perfil))}</b>${u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `<div class="fn-tags">${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}</div>` : ''}</td>
       <td>${unidadesTexto(u)}</td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
       <td>${ultimoAcesso(u._id)}</td>
@@ -1576,6 +1757,7 @@ function vUsuarios(){
         <label class="f">Cargo / função<input id="ue-cargo" value="${esc(u.cargo||'')}" placeholder="Ex.: Técnico de laboratório"></label>
         <label class="f w2">Setor / turno<input id="ue-setor" value="${esc(u.setor||'')}" placeholder="Ex.: Bioquímica · diurno"></label>
         ${unidadesCheck('ue-un', unidadesDe(u._id))}
+        ${funcoesCheck('ue-fn', u)}
       </div><div class="row" style="margin-top:12px"><button class="primary" data-act="usrSaveEdit" data-id="${esc(u._id)}">Salvar</button><button data-act="usrEdit" data-id="">Cancelar</button></div></td></tr>` : ''}
       ${sen ? `<tr class="detail"><td colspan="7"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
         <button class="primary" data-act="usrSenhaSalvar" data-id="${esc(u._id)}">Definir senha</button><button data-act="usrSenha" data-id="">Cancelar</button>
@@ -1693,6 +1875,17 @@ function unidadesCheck(prefixo, marcadas){
     ${S.todasUnidades.map(u => `<label class="chk"><input type="checkbox" data-un-grupo="${prefixo}" value="${esc(u.id)}" ${marcadas.includes(u.id) ? 'checked' : ''}> ${esc(u.nome)}${u.ativa ? '' : ' <span class="muted">(desativada)</span>'}</label>`).join('')}
     <span class="muted" style="font-size:12px;flex-basis:100%">O Administrador acessa todas as unidades, mesmo sem marcar.</span></fieldset>`;
 }
+function funcoesCheck(prefixo, u){
+  return `<fieldset class="unidades-check" style="grid-column:1/-1"><legend>Funções na Solicitação de Pedido</legend>
+    <label class="chk"><input type="checkbox" id="${prefixo}-aut" ${u?.podeAutorizar ? 'checked' : ''}> Autorizar pedidos (etapa 2)</label>
+    <label class="chk"><input type="checkbox" id="${prefixo}-forn" ${u?.podeFornecedor ? 'checked' : ''}> Informar pedido ao fornecedor (etapa 3)</label>
+    <span class="muted" style="font-size:12px;flex-basis:100%">Vale para qualquer perfil. O Administrador faz todas as etapas, mesmo sem marcar.</span></fieldset>`;
+}
+const funcoesDe = prefixo => ({aut: !!$(`#${prefixo}-aut`)?.checked, forn: !!$(`#${prefixo}-forn`)?.checked});
+async function definirFuncoes(uid, f){
+  const {error} = await sb.rpc('admin_definir_funcoes', {p_id:uid, p_autorizar:f.aut, p_fornecedor:f.forn});
+  if (error) throw (/admin_definir_funcoes|schema cache|function/i.test(error.message || '') ? new Error('Para marcar as funções de pedido, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
+}
 const marcadas = prefixo => [...document.querySelectorAll(`[data-un-grupo="${prefixo}"]:checked`)].map(x => x.value);
 async function definirUnidades(uid, ids){
   const {error} = await sb.rpc('admin_definir_unidades', {p_id:uid, p_unidades:ids});
@@ -1731,6 +1924,7 @@ function novoUsuarioHtml(selPerfil){
       <label class="f">Cargo / função<input id="nu-cargo" value="${esc(n.cargo||'')}" placeholder="Ex.: Técnico"></label>
       <label class="f w2">Setor / turno<input id="nu-setor" value="${esc(n.setor||'')}" placeholder="Ex.: Hematologia · noturno"></label>
       ${unidadesCheck('nu-un', n.unidades || [S.unidade])}
+      ${funcoesCheck('nu-fn', {podeAutorizar:n.fnAut, podeFornecedor:n.fnForn})}
     </div>
     <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
       <button class="primary" data-act="usrCriar" ${S.busy ? 'disabled' : ''}>Cadastrar usuário</button></div>
@@ -1739,7 +1933,7 @@ function novoUsuarioHtml(selPerfil){
 async function usrCriar(){
   if (!pode('usuarios') || S.busy) return;
   const g = id => ($(id)?.value || '').trim();
-  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un')};
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn};
   S.novoUsr = n;
   if (!n.nome) return toast('Informe o nome.');
   if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
@@ -1757,19 +1951,21 @@ async function usrCriar(){
     const r = await sb.rpc('admin_atualizar_usuario', {p_id:id, p_nome:n.nome, p_cargo:n.cargo, p_setor:n.setor, p_perfil:n.perfil, p_ativo:true});
     if (r.error) throw r.error;
     await definirUnidades(id, n.unidades);
+    if (n.fnAut || n.fnForn) { try { await definirFuncoes(id, {aut:n.fnAut, forn:n.fnForn}); } catch(e) { toast('Usuário criado, mas as funções de pedido não foram gravadas: ' + e.message); } }
     toast(`${n.nome} cadastrado como ${perfilNome(n.perfil)}. Login: ${n.usuario}`);
     S.novoUsr = null;
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
-async function usrUpdate(u, patch, msg, unidades){
+async function usrUpdate(u, patch, msg, unidades, funcoes){
   S.busy = true;
   try {
     const x = {...u, ...patch};
     const {error} = await sb.rpc('admin_atualizar_usuario', {p_id:u._id, p_nome:x.nome||'', p_cargo:x.cargo||'', p_setor:x.setor||'', p_perfil:x.perfil, p_ativo:x.ativo !== false});
     if (error) throw error;
     if (unidades) await definirUnidades(u._id, unidades);
+    if (funcoes) await definirFuncoes(u._id, funcoes);
     if (msg) toast(msg);
     await carregar();
   } catch(e) { dbErr(e); }
@@ -1778,7 +1974,7 @@ async function usrUpdate(u, patch, msg, unidades){
 const usrById = id => S.usuarios.find(u => u._id === id);
 
 // ---------- QUEM ESTÁ ONLINE ----------
-const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro', usuarios:'Usuários'};
+const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', pedidos:'Solicitação de Pedido', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro', usuarios:'Usuários'};
 const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
 let ultimoSinal = 0;
 async function heartbeat(forcar){
@@ -1841,8 +2037,8 @@ function labelTables(){
     }));
   });
 }
-const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro'};
-const ABA_ORDEM = ['painel','atualizar','itens','notas','precos','bi','cadastro','auditoria'];
+const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', pedidos:'Pedidos', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro'};
+const ABA_ORDEM = ['painel','atualizar','itens','pedidos','notas','precos','bi','cadastro','auditoria'];
 function abasVisiveis(){
   return ABA_ORDEM.map(k => document.querySelector(`#tabs a[href="#${k}"]`)).filter(a => a && !a.hidden)
     .map(a => ({k:a.getAttribute('href').slice(1), ic:a.querySelector('svg')?.outerHTML || ''}));
@@ -1855,7 +2051,7 @@ function renderBottomNav(){
   const abas = abasVisiveis(), r = route();
   const principais = abas.slice(0, 4), resto = abas.slice(4);
   const noMais = resto.some(a => a.k === r);
-  nav.innerHTML = principais.map(a => `<a href="#${a.k}" aria-current="${a.k === r ? 'page' : 'false'}">${a.ic}<span>${esc(ABA_CURTA[a.k])}</span></a>`).join('')
+  nav.innerHTML = principais.map(a => `<a href="#${a.k}" aria-current="${a.k === r ? 'page' : 'false'}">${a.ic}<span>${esc(ABA_CURTA[a.k])}</span>${a.k === 'pedidos' && pedidosPendentes() ? `<i class="nav-badge">${pedidosPendentes()}</i>` : ''}</a>`).join('')
     + `<button type="button" data-act="maisAbrir" aria-current="${noMais || S.maisAberto ? 'page' : 'false'}" aria-haspopup="dialog">${IC_MAIS}<span>Mais</span></button>`;
   renderSheet();
 }
@@ -2046,7 +2242,7 @@ async function trocarUnidade(id){
   if (!S.unidades.some(u => u.id === id) || id === S.unidade) return;
   S.unidade = id; salvarUnidade(id);
   S.gen = (S.gen || 0) + 1;   // descarta carregamentos da unidade anterior
-  Object.assign(S, {ready:false, cats:{}, notas:[], notasExcluidas:[], atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
+  Object.assign(S, {ready:false, cats:{}, notas:[], notasExcluidas:[], ped:null, pedOpen:null, pedAcao:null, atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
     itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, busy:false});
   $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
   pintarSeletores();
@@ -2082,9 +2278,13 @@ async function carregar(){
   // notas excluídas ficam guardadas, fora de totais, preços e BI; só aparecem com a chave "Exibir só excluídas"
   S.notasExcluidas = S.notas.filter(n => n.excluidaEm); S.notas = S.notas.filter(n => !n.excluidaEm);
   S.forns = (forns.data||[]).map(f => ({_id:f.id, nome:f.nome, cnpj:f.cnpj || '', contato:f.contato || '', telefone:f.telefone || '', email:f.email || '', categorias:f.categorias || '', observacao:f.observacao || '', ativo:f.ativo !== false}));
+  // solicitações de pedido (precisa do arquivo 15 no banco)
+  try { const pd = await sb.from('pedidos').select('*').eq('unidade_id', S.unidade).order('solicitado_em', {ascending:false}).limit(300);
+    S.pedidos = pd.error ? null : (pd.data || []); } catch(e) { S.pedidos = null; }
   // lotes vencidos ou perto de vencer (só alerta; precisa do arquivo 13 no banco)
   try { const v = await sb.rpc('validades', {p_unidade:S.unidade, p_dias:90}); S.validades = v.error ? null : (v.data || []); } catch(e) { S.validades = null; }
-  S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em}));
+  S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em,
+    podeAutorizar: !!u.pode_autorizar_pedido, podeFornecedor: !!u.pode_pedir_fornecedor}));
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
   S.atual = (atual.data||[]).map(a => {
     let autor = a.autor;
