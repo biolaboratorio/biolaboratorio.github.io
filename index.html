@@ -249,7 +249,8 @@ tr.inativo td{color:var(--muted)}
 .cc-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between}
 .cc-topo select{min-width:260px;max-width:100%}
 .cc-grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;align-items:center}
-@media (max-width:860px){.cc-grid{grid-template-columns:minmax(0,1fr)}.cc-topo select{min-width:0;width:100%}}
+@media (max-width:860px){.cc-grid{grid-template-columns:minmax(0,1fr)}.cc-topo select{min-width:0;width:100%}.cc-sel{width:100%}.cc-sel > .f{flex:1 1 100%}}
+#bi-cc-cat{min-width:180px}
 .cc-nums{display:grid;gap:10px}
 .cc-num{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .cc-num i{width:12px;height:12px;border-radius:3px;align-self:center}
@@ -1263,11 +1264,14 @@ function ccCalcular(d){
   (d.consumo || []).filter(a => (a.modo === 'consumo' || a.modo === 'contagem') && noPeriodo(a.data, ano, '')).forEach(a => (a.linhas || []).forEach(l => {
     if (!(l.consumo > 0)) return; const m = Number(a.data.slice(5,7)) - 1; (uso[l.id] ??= zero())[m].q += Number(l.consumo);
   }));
-  const ids = [...new Set([...Object.keys(compra), ...Object.keys(uso)])].filter(id => nomes[id]);
+  const comDados = new Set([...Object.keys(compra), ...Object.keys(uso)].filter(id => nomes[id]));
   const valorPer = id => (compra[id] || []).reduce((s, c, i) => s + (!mes || Number(mes) === i + 1 ? c.v : 0), 0);
-  ids.sort((a,b) => nomes[a].nome.localeCompare(nomes[b].nome));
-  let id = d.ccItem && ids.includes(d.ccItem) ? d.ccItem : [...ids].sort((a,b) => valorPer(b) - valorPer(a))[0] || '';
-  if (!id) return {ids, nomes, id:''};
+  // categoria escolhida (padrão: a do item com mais gasto no período); a lista mostra todos os itens dela
+  const maior = [...comDados].sort((a,b) => valorPer(b) - valorPer(a))[0];
+  const cat = CATS.some(c => c.id === d.ccCat) ? d.ccCat : (maior ? nomes[maior].cat : CATS[0].id);
+  const ids = allItems().filter(i => i.cat === cat).map(i => i.id).sort((a,b) => nomes[a].nome.localeCompare(nomes[b].nome));
+  let id = d.ccItem && ids.includes(d.ccItem) ? d.ccItem : ids.filter(x => comDados.has(x)).sort((a,b) => valorPer(b) - valorPer(a))[0] || ids[0] || '';
+  if (!id) return {ids, nomes, id:'', cat, comDados};
   // preço para valorizar o consumo: média da compra no mês; sem compra no mês, último preço pago até o fim do mês
   const pp = (precos[id] || []).sort((a,b) => a.data.localeCompare(b.data));
   const it = nomes[id];
@@ -1278,7 +1282,7 @@ function ccCalcular(d){
   });
   const sel = meses.filter((x, i) => !mes || Number(mes) === i + 1);
   const tot = sel.reduce((t, x) => ({cq:t.cq + x.cq, cv:t.cv + x.cv, uq:t.uq + x.uq, uv: t.uv + (x.uv || 0), semPreco: t.semPreco || (x.uq > 0 && x.uv == null)}), {cq:0, cv:0, uq:0, uv:0, semPreco:false});
-  return {ids, nomes, id, it, meses, tot};
+  return {ids, nomes, id, it, meses, tot, cat, comDados};
 }
 function ccPizza(tot, un){
   const W = 240, cx = 120, cy = 120, R = 104, r = 64;
@@ -1315,12 +1319,13 @@ function ccBarras(meses, ano, mesSel, medida, un){
 function ccHtml(d){
   const c = ccCalcular(d);
   const periodo = d.mes ? `${MESES_LONGOS[Number(d.mes) - 1]} de ${d.ano}` : d.ano;
-  const sel = `<label class="f">Item<select id="bi-item" data-bi="ccItem">${c.ids.map(id => `<option value="${esc(id)}" ${id === c.id ? 'selected' : ''}>${esc(c.nomes[id].nome)} — ${esc(CATNAME[c.nomes[id].cat] || '')}</option>`).join('')}</select></label>`;
+  const selCat = `<label class="f">Categoria<select id="bi-cc-cat" data-bi="ccCat">${CATS.map(x => `<option value="${x.id}" ${x.id === c.cat ? 'selected' : ''}>${esc(x.nome)} (${allItems().filter(i => i.cat === x.id).length})</option>`).join('')}</select></label>`;
+  const sel = `<label class="f">Item<select id="bi-item" data-bi="ccItem">${c.ids.map(id => `<option value="${esc(id)}" ${id === c.id ? 'selected' : ''}>${esc(c.nomes[id].nome)}${c.comDados.has(id) ? '' : ' · sem movimento no ano'}</option>`).join('')}</select></label>`;
   const topo = `<div class="cc-topo"><h3>Compra × consumo por item · ${esc(String(periodo))}</h3>
-    <div class="row" style="gap:10px;align-items:flex-end">${c.ids.length ? sel : ''}
+    <div class="row cc-sel" style="gap:10px;align-items:flex-end">${selCat}${c.ids.length ? sel : ''}
       <div class="seg" role="group" aria-label="Tipo de gráfico"><button data-act="biCcModo" data-modo="pizza" aria-pressed="${d.ccModo !== 'barras'}">Pizza</button><button data-act="biCcModo" data-modo="barras" aria-pressed="${d.ccModo === 'barras'}">Barras</button></div></div></div>`;
   if (d.carregando && !d.consumo) return `<section class="panel stack" style="gap:12px">${topo}<div class="empty">Carregando as contagens…</div></section>`;
-  if (!c.id) return `<section class="panel stack" style="gap:12px">${topo}<div class="empty">Nenhum item com compra (nota fiscal com quantidade e valor) ou consumo registrado em ${esc(d.ano)}.</div></section>`;
+  if (!c.id) return `<section class="panel stack" style="gap:12px">${topo}<div class="empty">Nenhum item ativo nesta categoria.</div></section>`;
   const t = c.tot, un = c.it.unidade || 'un';
   const sobra = t.cq - t.uq, pct = t.cq ? Math.round(Math.min(t.uq, t.cq) / t.cq * 100) : null;
   const precoSobra = t.cq ? t.cv / t.cq : null;
