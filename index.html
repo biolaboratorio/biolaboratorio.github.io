@@ -467,7 +467,7 @@ tr.inativo td{color:var(--muted)}
       <a href="#painel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></a>
       <a href="#atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>Atualização de Estoque</span></a>
       <a href="#itens"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Itens</span></a>
-      <a href="#pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>Solicitação de Pedido</span></a>
+      <a href="#pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>Solicitação de Material</span></a>
       <a href="#notas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-8"/><path d="M16 12h-8"/><path d="M13 16h-5"/></svg><span>Notas Fiscais</span></a>
       <a href="#precos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg><span>Preços</span></a>
       <a href="#bi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg><span>BI</span></a>
@@ -502,8 +502,8 @@ const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','au
 const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedores','Fornecedores']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
-  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem), faz Solicitação de Pedido e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
-  consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Solicitação de Pedido, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
+  operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem), faz Solicitação de Material e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
+  consulta: {nome:'Consulta',      desc:'Somente visualiza, nas unidades liberadas para ele: Painel, Atualização de Estoque, Itens, Solicitação de Material, Notas Fiscais (com os anexos) e Preços. Não altera nada e não vê o BI.'},
 };
 const PERMS = {
   admin:    {lancar:1, pedir:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
@@ -514,7 +514,7 @@ const PERMS = {
 const ACOES = [
   ['ver', 'Ver o Painel, os Itens e o histórico de contagens'],
   ['lancar', 'Lançar a Atualização de Estoque (contagem)'],
-  ['pedir', 'Fazer Solicitação de Pedido (etapa 1) e cancelar os próprios pedidos'],
+  ['pedir', 'Fazer Solicitação de Material (etapa 1) e cancelar os próprios pedidos'],
   ['verFin', 'Ver Notas Fiscais, Preços e valores em R$, e abrir os anexos'],
   ['notas', 'Cadastrar e editar notas fiscais e anexar arquivos'],
   ['excluirNota', 'Excluir notas fiscais (com motivo; a nota fica guardada)'],
@@ -861,7 +861,7 @@ async function pedEnviar(){
   S.busy = true; render();
   try {
     const {data, error} = await sb.rpc('criar_pedido', {p_unidade:S.unidade, p_itens:itens});
-    if (error) throw (/criar_pedido|schema cache|function/i.test(error.message || '') ? new Error('Para usar a Solicitação de Pedido, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
+    if (error) throw (/criar_pedido|schema cache|function/i.test(error.message || '') ? new Error('Para usar a Solicitação de Material, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
     toast(`Pedido nº ${data} enviado. Status: Solicitado.`); S.ped = null; S.pedOpen = String(data); S.pedFiltro = 'todos';
     await carregar();
   } catch(e) { dbErr(e); }
@@ -900,9 +900,9 @@ function pedPassos(p){
   </ol>`;
 }
 function vPedidos(){
-  const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Pedido</h2>
+  const head = `<div><div class="eyebrow">Compras</div><h2>Solicitação de Material</h2>
     <p class="muted" style="margin:6px 0 0;max-width:80ch">1. Solicitado → 2. Autorizado → 3. Pedido ao fornecedor. ${pode('notas') ? 'Depois da etapa 3, lance a nota fiscal direto do pedido.' : ''}</p></div>`;
-  if (!Array.isArray(S.pedidos)) return `<div class="stack">${head}<div class="panel empty">A Solicitação de Pedido ainda não está ativada no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 15-solicitacao-pedido.sql no Supabase.' : 'Avise o Administrador.'}</div></div>`;
+  if (!Array.isArray(S.pedidos)) return `<div class="stack">${head}<div class="panel empty">A Solicitação de Material ainda não está ativada no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 15-solicitacao-pedido.sql no Supabase.' : 'Avise o Administrador.'}</div></div>`;
   const d = pedDraft();
   const minhas = [];
   const nAut = S.pedidos.filter(p => p.status === 'solicitado').length, nForn = S.pedidos.filter(p => p.status === 'autorizado').length, nNota = S.pedidos.filter(p => p.status === 'pedido_fornecedor' && !p.nota_id).length;
@@ -1724,7 +1724,7 @@ function vUsuarios(){
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
-      ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Pedido) e <b>Informar pedido ao fornecedor</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
+      ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Material) e <b>Informar pedido ao fornecedor</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
   const head = `<div><p class="muted" style="margin:0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
   if (!admin) return `<div class="stack">${head}${perfisCard}</div>`;
 
@@ -1876,7 +1876,7 @@ function unidadesCheck(prefixo, marcadas){
     <span class="muted" style="font-size:12px;flex-basis:100%">O Administrador acessa todas as unidades, mesmo sem marcar.</span></fieldset>`;
 }
 function funcoesCheck(prefixo, u){
-  return `<fieldset class="unidades-check" style="grid-column:1/-1"><legend>Funções na Solicitação de Pedido</legend>
+  return `<fieldset class="unidades-check" style="grid-column:1/-1"><legend>Funções na Solicitação de Material</legend>
     <label class="chk"><input type="checkbox" id="${prefixo}-aut" ${u?.podeAutorizar ? 'checked' : ''}> Autorizar pedidos (etapa 2)</label>
     <label class="chk"><input type="checkbox" id="${prefixo}-forn" ${u?.podeFornecedor ? 'checked' : ''}> Informar pedido ao fornecedor (etapa 3)</label>
     <span class="muted" style="font-size:12px;flex-basis:100%">Vale para qualquer perfil. O Administrador faz todas as etapas, mesmo sem marcar.</span></fieldset>`;
@@ -1974,7 +1974,7 @@ async function usrUpdate(u, patch, msg, unidades, funcoes){
 const usrById = id => S.usuarios.find(u => u._id === id);
 
 // ---------- QUEM ESTÁ ONLINE ----------
-const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', pedidos:'Solicitação de Pedido', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro', usuarios:'Usuários'};
+const TELAS = {painel:'Painel', atualizar:'Atualização de Estoque', pedidos:'Solicitação de Material', notas:'Notas Fiscais', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro', usuarios:'Usuários'};
 const ONLINE_MS = 90 * 1000;   // sem sinal há mais de 90 s = fora do sistema
 let ultimoSinal = 0;
 async function heartbeat(forcar){
@@ -2037,7 +2037,7 @@ function labelTables(){
     }));
   });
 }
-const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', pedidos:'Pedidos', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro'};
+const ABA_CURTA = {painel:'Painel', atualizar:'Estoque', pedidos:'Solicitação', notas:'Notas', precos:'Preços', bi:'BI', itens:'Itens', auditoria:'Auditoria', cadastro:'Cadastro'};
 const ABA_ORDEM = ['painel','atualizar','itens','pedidos','notas','precos','bi','cadastro','auditoria'];
 function abasVisiveis(){
   return ABA_ORDEM.map(k => document.querySelector(`#tabs a[href="#${k}"]`)).filter(a => a && !a.hidden)
