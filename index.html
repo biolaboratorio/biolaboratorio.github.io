@@ -504,17 +504,23 @@ const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','au
 const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['fornecedores','Fornecedores']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
+  coordenador: {nome:'Coordenador', desc:'Acessa só as telas marcadas no cadastro dele (qualquer tela do sistema), cada uma com “Ver” ou “Ver e alterar”, nas unidades marcadas. Pode gerenciar usuários, mas não cria nem altera Administrador, não muda o próprio acesso e não dá a ninguém mais acesso do que tem.'},
   operador: {nome:'Operador',      desc:'Lança a Atualização de Estoque (contagem), faz Solicitação de Material e consulta o Painel e os Itens, só nas unidades liberadas para ele. Não vê notas fiscais, preços, valores em R$ nem o BI.'},
   analista: {nome:'Analista',      desc:'Acessa só as telas marcadas no cadastro dele, cada uma com “Ver” ou “Ver e alterar”, e só nas unidades marcadas. Pode receber as funções da Solicitação de Material. Não acessa Usuários, Unidades, BI nem Auditoria.'},
 };
 const PERMS = {
-  admin:    {lancar:1, pedir:1, fornecedores:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
+  admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
   operador: {lancar:1, pedir:1},
   analista: {},
+  coordenador: {},
 };
 // Analista: cada ação depende de a tela estar marcada com "alterar"
-const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores'};
+const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores', unidades:'unidades', usuarios:'usuarios'};
+const POR_TELA = ['analista','coordenador'];   // perfis com acesso definido tela a tela
 const TELAS_ANALISTA = [['painel','Painel', false], ['atualizar','Atualização de Estoque', true], ['itens','Itens', true], ['pedidos','Solicitação de Material', true], ['notas','Notas Fiscais', true], ['precos','Preços', false], ['fornecedores','Cadastro › Fornecedores', true]];
+const TELAS_COORD = [['painel','Painel'], ['atualizar','Atualização de Estoque'], ['itens','Itens'], ['pedidos','Solicitação de Material'], ['notas','Notas Fiscais'], ['precos','Preços'],
+  ['bi','BI'], ['auditoria','Auditoria'], ['fornecedores','Cadastro › Fornecedores'], ['unidades','Cadastro › Unidades'], ['usuarios','Cadastro › Usuários']].map(([k, nm]) => [k, nm, true]);
+const listaTelas = perfil => perfil === 'coordenador' ? TELAS_COORD : TELAS_ANALISTA;
 const telasAnalista = () => (meuCadastro()?.telas) || {};
 // Linhas da tabela "O que pode fazer" na aba Usuários ('ver' vale para todos; 'verFin' para Administrador e Consulta)
 const ACOES = [
@@ -529,7 +535,8 @@ const ACOES = [
   ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
   ['online', 'Ver quem está online e desconectar usuários'],
   ['fornecedores', 'Cadastrar, editar e desativar fornecedores'],
-  ['usuarios', 'Cadastro de usuários, perfis e unidades'],
+  ['unidades', 'Criar, renomear e desativar unidades'],
+  ['usuarios', 'Cadastrar usuários e definir perfis, telas e unidades'],
   ['todasUnidades', 'Acessar todas as unidades (os demais, só as marcadas no cadastro)'],
 ];
 const S = {
@@ -617,15 +624,15 @@ function notaTotal(n){
 function route(){
   const h = location.hash.slice(1).split('/')[0]; const r = h === 'usuarios' ? 'cadastro' : ROUTES.includes(h) ? h : 'painel';
   // Analista sem a tela pedida (ou sem o Painel): abre a primeira tela liberada para ele
-  if (S.ready && perfilAtual() === 'analista' && !podeVer(r)) return ABA_ORDEM.find(k => podeVer(k)) || r;
+  if (S.ready && POR_TELA.includes(perfilAtual()) && !podeVer(r)) return ABA_ORDEM.find(k => podeVer(k)) || r;
   return r;
 }
 // aba dentro de Cadastro: #cadastro/usuarios, #cadastro/unidades, #cadastro/fornecedores
-const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (k === 'fornecedores' && podeVer('cadastro')));
+const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
 function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; const vis = cadAbasVisiveis(); return vis.some(x => x[0] === a) ? a : (vis[0] || ['usuarios'])[0]; }
 // Operador não acessa notas fiscais, preços nem valores em R$
 function podeVer(area){
-  if (perfilAtual() === 'analista') { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos); if (area === 'cadastro') return !!t.fornecedores; return !!t[area]; }
+  if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.usuarios); return !!t[area]; }
   if (area === 'auditoria' || area === 'usuarios' || area === 'cadastro' || area === 'bi') return perfilAtual() === 'admin';
   return !(['notas','precos','bi','financeiro'].includes(area) && perfilAtual() === 'operador');
 }
@@ -1619,8 +1626,8 @@ document.addEventListener('click', e => {
     case 'usrLiberar': { const u = usrById(id); if (!u || !pode('usuarios')) return; const perfil = $('#pend-perfil-' + id)?.value || 'operador';
       usrUpdate(u, {perfil, ativo:true}, `Acesso de ${u.nome || u.usuario} liberado como ${perfilNome(perfil)}.`, [...new Set([...unidadesDe(u._id), S.unidade])]); return; }
     case 'usrSaveEdit': { const u = usrById(id); if (!u || !pode('usuarios')) return; S.usrEdit = null;
-      { const fn = funcoesDe('ue-fn'); const novoPerfil = id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil; const tl = novoPerfil === 'analista' ? telasDe('ue-tl') : null;
-        if (tl && !Object.keys(tl).length) { S.usrEdit = id; return toast('Marque pelo menos uma tela para o Analista.'); }
+      { const fn = funcoesDe('ue-fn'); const novoPerfil = id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil; const tl = novoPerfil === 'analista' ? telasDe('ue-tl') : novoPerfil === 'coordenador' ? telasDe('ue-tc') : null;
+        if (tl && !Object.keys(tl).length) { S.usrEdit = id; return toast(`Marque pelo menos uma tela para o ${perfilNome(novoPerfil)}.`); }
         usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.', marcadas('ue-un'),
         fn.aut !== !!u.podeAutorizar || fn.forn !== !!u.podeFornecedor ? fn : null, tl); } return; }
     case 'usrAtivo': { const u = usrById(id); if (!u || !pode('usuarios') || id === S.uid) return;
@@ -1725,7 +1732,7 @@ function perfilAtual(){
 }
 function pode(acao){
   const p = perfilAtual();
-  if (p === 'analista') { const t = ACAO_TELA[acao]; return !!t && telasAnalista()[t] === 'alterar'; }
+  if (POR_TELA.includes(p)) { if (acao === 'online') return podeVer('usuarios'); const t = ACAO_TELA[acao]; return !!t && telasAnalista()[t] === 'alterar'; }
   return !!PERMS[p]?.[acao];
 }
 function accessNotice(){ return ''; }
@@ -1733,8 +1740,8 @@ const perfilNome = p => PERFIS[p]?.nome || (p === 'inativo' ? 'Desativado' : p =
 function renderMe(){
   const el = $('#me'); if (!el) return;
   const p = perfilAtual(), u = meuCadastro();
-  const on = p === 'admin' ? onlineAgora().length : 0;
-  el.innerHTML = `${p === 'admin' ? `<button type="button" class="online-badge" data-act="onlineToggle" aria-expanded="${!!S.onlineOpen}" aria-controls="online-pop" title="Ver quem está com o sistema aberto agora"><i></i>${on} online</button>` : ''}
+  const on = pode('online') ? onlineAgora().length : 0;
+  el.innerHTML = `${pode('online') ? `<button type="button" class="online-badge" data-act="onlineToggle" aria-expanded="${!!S.onlineOpen}" aria-controls="online-pop" title="Ver quem está com o sistema aberto agora"><i></i>${on} online</button>` : ''}
     <div class="me-who"><span class="av ini">${esc(iniciais(u?.nome || u?.usuario))}</span><span style="min-width:0"><span class="who-n"></span><span class="pill ${p==='admin'?'ok':'neu'}">${esc(perfilNome(p))}</span></span></div>
     <div class="me-acts"><button type="button" class="side-btn" data-act="senhaPropria"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg><span>Trocar senha</span></button><button type="button" class="side-btn" data-act="sair"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Sair</span></button></div>`;
   el.querySelector('.who-n').textContent = u?.nome || u?.usuario || '';
@@ -1753,16 +1760,18 @@ function vUsuarios(){
   const admin = pode('usuarios');
   const p = perfilAtual();
   const matrix = `<div class="tablewrap"><table class="matrix"><thead><tr><th>O que pode fazer</th>${Object.values(PERFIS).map(x => `<th class="c" style="text-align:center">${esc(x.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'analista' ? (k === 'ver' || k === 'verFin' || ACAO_TELA[k] ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
+    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
       : k === 'ver' || (k === 'verFin' && pk !== 'operador') || PERMS[pk][k] ? '<span class="yes" aria-label="Sim">✓</span>' : '<span class="no" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
       ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Material) e <b>Informar pedido ao fornecedor</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
   const head = `<div><p class="muted" style="margin:0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
-  if (!admin) return `<div class="stack">${head}${perfisCard}</div>`;
-
-  const selPerfil = (id, val) => `<select id="${id}" aria-label="Perfil">${Object.entries(PERFIS).map(([k,x]) => `<option value="${k}" ${val===k?'selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
+  if (!podeVer('usuarios')) return `<div class="stack">${head}${perfisCard}</div>`;
+  const souAdmin = p === 'admin';
+  // Coordenador: não mexe no próprio cadastro nem em Administrador
+  const podeMexer = u => admin && (souAdmin || (u._id !== S.uid && u.perfil !== 'admin'));
+  const selPerfil = (id, val) => `<select id="${id}" aria-label="Perfil">${Object.entries(PERFIS).filter(([k]) => souAdmin || k !== 'admin').map(([k,x]) => `<option value="${k}" ${val===k?'selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
   const pend = S.usuarios.filter(u => u.ativo === false && !u.liberadoAntes);
   const lista = S.usuarios.filter(u => !(u.ativo === false && !u.liberadoAntes)).sort((a,b) => (a.nome||a.usuario).localeCompare(b.nome||b.usuario));
   const ativos = lista.filter(u => u.ativo !== false);
@@ -1771,19 +1780,19 @@ function vUsuarios(){
   const pendHtml = pend.length ? `<section class="panel stack" style="gap:10px;border-color:var(--warn)"><h3>Aguardando liberação <span class="muted" style="font-weight:400">(${pend.length})</span></h3>
     <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Conta criada</th><th>Perfil</th><th></th></tr></thead><tbody>
     ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'operador')}<div class="muted" style="font-size:12px;margin-top:4px">Unidade: ${esc(unidadeAtual()?.nome || '')}</div></td>
-      <td style="white-space:nowrap">${S.usrConfirm === u._id ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Recusar e apagar</button> <button class="sm" data-act="usrConfirm" data-id="">Cancelar</button>` :
+      <td style="white-space:nowrap">${!admin ? '' : S.usrConfirm === u._id ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Recusar e apagar</button> <button class="sm" data-act="usrConfirm" data-id="">Cancelar</button>` :
       `<button class="primary sm" data-act="usrLiberar" data-id="${esc(u._id)}">Liberar acesso</button> <button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Recusar</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>` : '';
 
   const rows = lista.map(u => {
     const isMe = u._id === S.uid, conf = S.usrConfirm === u._id, ed = S.usrEdit === u._id, sen = S.usrSenha === u._id;
     return `<tr class="${ed || sen ? 'aberta' : ''}"><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
-      <td><b>${esc(perfilNome(u.perfil))}</b>${u.perfil === 'analista' ? `<div class="fn-tags">${TELAS_ANALISTA.filter(([k]) => u.telas?.[k]).map(([k, nm]) => `<span class="pill ${u.telas[k] === 'alterar' ? 'ok' : 'neu'}" title="${u.telas[k] === 'alterar' ? 'Ver e alterar' : 'Ver'}">${esc(nm.replace('Cadastro › ', ''))}${u.telas[k] === 'alterar' ? ' ✎' : ''}</span>`).join('') || '<span class="pill warn">Nenhuma tela</span>'}</div>` : ''}${u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `<div class="fn-tags">${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}</div>` : ''}</td>
+      <td><b>${esc(perfilNome(u.perfil))}</b>${POR_TELA.includes(u.perfil) ? `<div class="fn-tags">${listaTelas(u.perfil).filter(([k]) => u.telas?.[k]).map(([k, nm]) => `<span class="pill ${u.telas[k] === 'alterar' ? 'ok' : 'neu'}" title="${u.telas[k] === 'alterar' ? 'Ver e alterar' : 'Ver'}">${esc(nm.replace('Cadastro › ', ''))}${u.telas[k] === 'alterar' ? ' ✎' : ''}</span>`).join('') || '<span class="pill warn">Nenhuma tela</span>'}</div>` : ''}${u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `<div class="fn-tags">${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}</div>` : ''}</td>
       <td>${unidadesTexto(u)}</td>
       <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
       <td>${ultimoAcesso(u._id)}</td>
       <td>${ultimaAtividade(u._id)}</td>
-      <td style="white-space:nowrap">${conf ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Apagar usuário</button> <button class="sm" data-act="usrConfirm" data-id="">Manter</button>` :
+      <td style="white-space:nowrap">${!podeMexer(u) ? (isMe && !souAdmin ? '<span class="muted" style="font-size:12px">você</span>' : '') : conf ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Apagar usuário</button> <button class="sm" data-act="usrConfirm" data-id="">Manter</button>` :
         `<button class="ghost sm" data-act="usrEdit" data-id="${esc(u._id)}">Editar</button><button class="ghost sm" data-act="usrSenha" data-id="${esc(u._id)}">Redefinir senha</button>${isMe ? '' : `<button class="ghost sm" data-act="usrAtivo" data-id="${esc(u._id)}">${u.ativo === false ? 'Reativar' : 'Desativar'}</button><button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Apagar</button>`}`}</td></tr>
       ${ed ? `<tr class="detail"><td colspan="7"><div class="form">
         <label class="f w2">Nome<input id="ue-nome" value="${esc(u.nome||'')}"></label>
@@ -1791,7 +1800,8 @@ function vUsuarios(){
         <label class="f">Cargo / função<input id="ue-cargo" value="${esc(u.cargo||'')}" placeholder="Ex.: Técnico de laboratório"></label>
         <label class="f w2">Setor / turno<input id="ue-setor" value="${esc(u.setor||'')}" placeholder="Ex.: Bioquímica · diurno"></label>
         ${unidadesCheck('ue-un', unidadesDe(u._id))}
-        ${telasCheck('ue-tl', u.telas, u.perfil)}
+        ${telasCheck('ue-tl', u.telas, u.perfil, 'analista')}
+        ${telasCheck('ue-tc', u.telas, u.perfil, 'coordenador')}
         ${funcoesCheck('ue-fn', u)}
       </div><div class="row" style="margin-top:12px"><button class="primary" data-act="usrSaveEdit" data-id="${esc(u._id)}">Salvar</button><button data-act="usrEdit" data-id="">Cancelar</button></div></td></tr>` : ''}
       ${sen ? `<tr class="detail"><td colspan="7"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
@@ -1800,9 +1810,9 @@ function vUsuarios(){
   }).join('');
 
   return `<div class="stack">${head}${onlineHtml()}${pendHtml}
-    ${novoUsuarioHtml(selPerfil)}
+    ${admin ? novoUsuarioHtml(selPerfil) : ''}
     <section class="stack" style="gap:10px">
-      <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores${cont('analista') ? ` · ${cont('analista')} analista${cont('analista') === 1 ? '' : 's'}` : ''})</span></h3>
+      <h3>Usuários <span class="muted" style="font-weight:400">(${ativos.length} ativos · ${cont('admin')} adm. · ${cont('operador')} operadores${cont('coordenador') ? ` · ${cont('coordenador')} coordenador${cont('coordenador') === 1 ? '' : 'es'}` : ''}${cont('analista') ? ` · ${cont('analista')} analista${cont('analista') === 1 ? '' : 's'}` : ''})</span></h3>
       <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Unidades</th><th>Situação</th><th>Último acesso</th><th>Último lançamento</th><th></th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7" class="empty">Nenhum usuário liberado ainda.</td></tr>`}</tbody></table></div>
     </section>${perfisCard}</div>`;
@@ -1907,7 +1917,7 @@ function unidadesTexto(u){
 }
 function unidadesCheck(prefixo, marcadas){
   return `<fieldset class="unidades-check" style="grid-column:1/-1"><legend>Unidades com acesso</legend>
-    ${S.todasUnidades.map(u => `<label class="chk"><input type="checkbox" data-un-grupo="${prefixo}" value="${esc(u.id)}" ${marcadas.includes(u.id) ? 'checked' : ''}> ${esc(u.nome)}${u.ativa ? '' : ' <span class="muted">(desativada)</span>'}</label>`).join('')}
+    ${S.todasUnidades.map(u => `<label class="chk"><input type="checkbox" data-un-grupo="${prefixo}" value="${esc(u.id)}" ${marcadas.includes(u.id) ? 'checked' : ''} ${perfilAtual() === 'admin' || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === u.id) ? '' : 'disabled title="Você não tem acesso a esta unidade"'}> ${esc(u.nome)}${u.ativa ? '' : ' <span class="muted">(desativada)</span>'}</label>`).join('')}
     <span class="muted" style="font-size:12px;flex-basis:100%">O Administrador acessa todas as unidades, mesmo sem marcar.</span></fieldset>`;
 }
 function funcoesCheck(prefixo, u){
@@ -1916,19 +1926,23 @@ function funcoesCheck(prefixo, u){
     <label class="chk"><input type="checkbox" id="${prefixo}-forn" ${u?.podeFornecedor ? 'checked' : ''}> Informar pedido ao fornecedor (etapa 3)</label>
     <span class="muted" style="font-size:12px;flex-basis:100%">Vale para qualquer perfil. O Administrador faz todas as etapas, mesmo sem marcar.</span></fieldset>`;
 }
-function telasCheck(prefixo, telas, perfil){
+function telasCheck(prefixo, telas, perfil, tipo){
   telas = telas || {};
-  return `<fieldset class="unidades-check telas-analista" id="${prefixo}" style="grid-column:1/-1" ${perfil === 'analista' ? '' : 'hidden'}><legend>Telas do Analista</legend>
-    <div class="telas-grid">${TELAS_ANALISTA.map(([k, nm, alt]) => `<label class="f"><span>${esc(nm)}</span><select data-tela="${k}" aria-label="Acesso a ${esc(nm)}">
-      <option value="">Sem acesso</option><option value="ver" ${telas[k] === 'ver' || (!alt && telas[k]) ? 'selected' : ''}>Ver</option>${alt ? `<option value="alterar" ${telas[k] === 'alterar' ? 'selected' : ''}>Ver e alterar</option>` : ''}</select></label>`).join('')}</div>
-    <span class="muted" style="font-size:12px;flex-basis:100%">O Analista só vê as telas marcadas, nas unidades marcadas acima. Usuários, Unidades, BI e Auditoria são só do Administrador.</span></fieldset>`;
+  const souAdmin = perfilAtual() === 'admin', minhas = telasAnalista();
+  const nivel = k => souAdmin ? 2 : minhas[k] === 'alterar' ? 2 : minhas[k] === 'ver' ? 1 : 0;   // não dá mais do que tem
+  const nome = tipo === 'coordenador' ? 'Coordenador' : 'Analista';
+  return `<fieldset class="unidades-check telas-analista" id="${prefixo}" data-tipo="${tipo}" style="grid-column:1/-1" ${perfil === tipo ? '' : 'hidden'}><legend>Telas do ${nome}</legend>
+    <div class="telas-grid">${listaTelas(tipo).map(([k, nm, alt]) => { const nv = nivel(k); return `<label class="f"><span>${esc(nm)}</span><select data-tela="${k}" aria-label="Acesso a ${esc(nm)}" ${nv ? '' : 'disabled'}>
+      <option value="">Sem acesso</option>${nv >= 1 ? `<option value="ver" ${telas[k] === 'ver' || (!alt && telas[k]) || (nv < 2 && telas[k]) ? 'selected' : ''}>Ver</option>` : ''}${alt && nv >= 2 ? `<option value="alterar" ${telas[k] === 'alterar' ? 'selected' : ''}>Ver e alterar</option>` : ''}</select></label>`; }).join('')}</div>
+    <span class="muted" style="font-size:12px;flex-basis:100%">${tipo === 'coordenador' ? 'O Coordenador só vê as telas marcadas, nas unidades marcadas acima. Em Painel, Preços, BI e Auditoria, “Ver e alterar” é igual a “Ver”.' : 'O Analista só vê as telas marcadas, nas unidades marcadas acima. Usuários, Unidades, BI e Auditoria são só do Administrador e do Coordenador.'}${souAdmin ? '' : ' Você só pode liberar o acesso que você mesmo tem.'}</span></fieldset>`;
 }
 const telasDe = prefixo => { const o = {}; document.querySelectorAll(`#${prefixo} select[data-tela]`).forEach(x => { if (x.value) o[x.dataset.tela] = x.value; }); return o; };
 async function definirTelas(uid, telas){
   const {error} = await sb.rpc('admin_definir_telas', {p_id:uid, p_telas:telas});
   if (error) throw (/admin_definir_telas|schema cache|function/i.test(error.message || '') ? new Error('Para usar o perfil Analista, rode o arquivo 18-perfil-analista.sql no Supabase.') : error);
 }
-document.addEventListener('change', e => { const m = {'ue-perfil':'ue-tl', 'nu-perfil':'nu-tl'}[e.target.id]; if (m && $('#' + m)) $('#' + m).hidden = e.target.value !== 'analista'; });
+document.addEventListener('change', e => { const pre = {'ue-perfil':'ue', 'nu-perfil':'nu'}[e.target.id]; if (!pre) return;
+  [['tl','analista'], ['tc','coordenador']].forEach(([suf, tipo]) => { const f = $(`#${pre}-${suf}`); if (f) f.hidden = e.target.value !== tipo; }); });
 const funcoesDe = prefixo => ({aut: !!$(`#${prefixo}-aut`)?.checked, forn: !!$(`#${prefixo}-forn`)?.checked});
 async function definirFuncoes(uid, f){
   const {error} = await sb.rpc('admin_definir_funcoes', {p_id:uid, p_autorizar:f.aut, p_fornecedor:f.forn});
@@ -1940,6 +1954,8 @@ async function definirUnidades(uid, ids){
   if (error) throw error;
 }
 function unidadesAdminHtml(){
+  const pu = pode('unidades'), adm = perfilAtual() === 'admin';
+  const minha = id => adm || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
   const cont = id => S.vinculos.filter(v => v.unidade_id === id).length;
   return `<section class="stack" style="gap:10px"><h3>Unidades <span class="muted" style="font-weight:400">(${S.todasUnidades.length})</span></h3>
     <div class="tablewrap"><table><thead><tr><th>Unidade</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
@@ -1947,11 +1963,11 @@ function unidadesAdminHtml(){
         <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
       : `<tr><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td class="n">${cont(u.id)}</td>
         <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
-        <td style="white-space:nowrap"><button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`).join('')}
+        <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>`).join('')}
     </tbody></table></div>
-    <div class="panel row"><label class="f" style="flex:1;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
+    ${pu ? `<div class="panel row"><label class="f" style="flex:1;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
       <button class="primary" data-act="unCriar" ${S.busy ? 'disabled' : ''}>Criar unidade</button>
-      <span class="muted" style="font-size:12.5px;flex-basis:100%">A unidade nova começa vazia, com as 5 categorias. Depois, cadastre os itens na aba Itens com a unidade selecionada no menu.</span></div>
+      <span class="muted" style="font-size:12.5px;flex-basis:100%">A unidade nova começa vazia, com as 5 categorias. Depois, cadastre os itens na aba Itens com a unidade selecionada no menu.</span></div>` : ''}
   </section>`;
 }
 async function unSalvar(id, nome, ativa){
@@ -1972,7 +1988,8 @@ function novoUsuarioHtml(selPerfil){
       <label class="f">Cargo / função<input id="nu-cargo" value="${esc(n.cargo||'')}" placeholder="Ex.: Técnico"></label>
       <label class="f w2">Setor / turno<input id="nu-setor" value="${esc(n.setor||'')}" placeholder="Ex.: Hematologia · noturno"></label>
       ${unidadesCheck('nu-un', n.unidades || [S.unidade])}
-      ${telasCheck('nu-tl', n.telas, n.perfil || 'operador')}
+      ${telasCheck('nu-tl', n.telas, n.perfil || 'operador', 'analista')}
+      ${telasCheck('nu-tc', n.telas, n.perfil || 'operador', 'coordenador')}
       ${funcoesCheck('nu-fn', {podeAutorizar:n.fnAut, podeFornecedor:n.fnForn})}
     </div>
     <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
@@ -1982,14 +1999,14 @@ function novoUsuarioHtml(selPerfil){
 async function usrCriar(){
   if (!pode('usuarios') || S.busy) return;
   const g = id => ($(id)?.value || '').trim();
-  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, telas: telasDe('nu-tl')};
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'operador', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, telas: telasDe(g('#nu-perfil') === 'coordenador' ? 'nu-tc' : 'nu-tl')};
   S.novoUsr = n;
   if (!n.nome) return toast('Informe o nome.');
   if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
   if (n.senha.length < 6) return toast('A senha provisória precisa ter pelo menos 6 caracteres.');
   if (S.usuarios.some(u => u.usuario === n.usuario)) return toast('Esse usuário já existe.');
   if (n.perfil !== 'admin' && !n.unidades.length) return toast('Marque pelo menos uma unidade para este usuário.');
-  if (n.perfil === 'analista' && !Object.keys(n.telas).length) return toast('Marque pelo menos uma tela para o Analista.');
+  if (POR_TELA.includes(n.perfil) && !Object.keys(n.telas).length) return toast(`Marque pelo menos uma tela para o ${perfilNome(n.perfil)}.`);
   S.busy = true; render();
   try {
     // cliente separado, sem guardar sessão: cria a conta sem desconectar o administrador
@@ -2001,7 +2018,7 @@ async function usrCriar(){
     const r = await sb.rpc('admin_atualizar_usuario', {p_id:id, p_nome:n.nome, p_cargo:n.cargo, p_setor:n.setor, p_perfil:n.perfil, p_ativo:true});
     if (r.error) throw r.error;
     await definirUnidades(id, n.unidades);
-    if (n.perfil === 'analista') { try { await definirTelas(id, n.telas); } catch(e) { toast('Usuário criado, mas as telas do Analista não foram gravadas: ' + e.message); } }
+    if (POR_TELA.includes(n.perfil)) { try { await definirTelas(id, n.telas); } catch(e) { toast('Usuário criado, mas as telas não foram gravadas: ' + e.message); } }
     if (n.fnAut || n.fnForn) { try { await definirFuncoes(id, {aut:n.fnAut, forn:n.fnForn}); } catch(e) { toast('Usuário criado, mas as funções de pedido não foram gravadas: ' + e.message); } }
     toast(`${n.nome} cadastrado como ${perfilNome(n.perfil)}. Login: ${n.usuario}`);
     S.novoUsr = null;
@@ -2143,7 +2160,7 @@ function temaHtml(){
 function renderTema(){ const el = $('#tema-side'); if (el) el.innerHTML = temaHtml(); }
 function renderOnlinePop(){
   let box = document.getElementById('online-pop');
-  if (!S.onlineOpen || perfilAtual() !== 'admin' || $('#app').hidden) { box?.remove(); return; }
+  if (!S.onlineOpen || !pode('online') || $('#app').hidden) { box?.remove(); return; }
   if (!box) { box = document.createElement('div'); box.id = 'online-pop'; box.className = 'online-pop'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Pessoas online'); document.body.appendChild(box); }
   const on = onlineAgora().sort((a,b) => a.entrou_em < b.entrou_em ? -1 : 1);
   box.innerHTML = `<div class="row spread"><h3 class="row" style="gap:8px"><span class="dot-on"></span>Online agora (${on.length})</h3><button type="button" class="ghost sm" data-act="onlineFechar">Fechar</button></div>
@@ -2166,7 +2183,7 @@ function onlineHtml(){
     ${on.length ? `<div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Tela aberta</th><th>Entrou às</th><th>Tempo no sistema</th><th></th></tr></thead><tbody>
       ${on.map(pr => { const u = usrById(pr.usuario_id); const eu = pr.usuario_id === S.uid; const conf = S.descConfirm === pr.usuario_id;
         return `<tr><td>${pessoa(pr.usuario_id)}</td><td>${esc(perfilNome(u?.perfil))}</td><td>${esc(TELAS[pr.tela] || pr.tela || '—')}</td><td>${fmtH(pr.entrou_em)}</td><td>${duracao(Date.now() - new Date(pr.entrou_em).getTime())}</td>
-        <td style="white-space:nowrap">${eu ? '' : conf ? `<span class="muted" style="font-size:12.5px">Desconectar ${esc(u?.nome || u?.usuario || '')}?</span> <button class="danger sm" data-act="desconectar" data-id="${esc(pr.usuario_id)}" ${S.busy ? 'disabled' : ''}>Sim, desconectar</button> <button class="sm" data-act="descConfirm" data-id="">Cancelar</button>`
+        <td style="white-space:nowrap">${eu || !pode('usuarios') || (perfilAtual() !== 'admin' && u?.perfil === 'admin') ? '' : conf ? `<span class="muted" style="font-size:12.5px">Desconectar ${esc(u?.nome || u?.usuario || '')}?</span> <button class="danger sm" data-act="desconectar" data-id="${esc(pr.usuario_id)}" ${S.busy ? 'disabled' : ''}>Sim, desconectar</button> <button class="sm" data-act="descConfirm" data-id="">Cancelar</button>`
           : `<button class="sm danger" data-act="descConfirm" data-id="${esc(pr.usuario_id)}">Desconectar</button>`}</td></tr>`; }).join('')}
     </tbody></table></div>` : `<div class="muted">Ninguém além de você com o sistema aberto.</div>`}</section>`;
 }
@@ -2260,6 +2277,7 @@ function dbErr(e){
   const m = e?.message || '';
   const msg = /JWT|jwt|session/i.test(m) ? 'Sua sessão expirou. Entre de novo.' :
     /Failed to fetch|NetworkError|network/i.test(m) ? 'Sem conexão com o servidor. Verifique a internet e tente de novo.' :
+    /perfis_perfil_check/i.test(m) ? 'Para usar o perfil Coordenador, rode o arquivo 20-perfil-coordenador.sql no Supabase.' :
     m || 'Não foi possível salvar agora. Tente de novo.';
   toast(msg);
 }
@@ -2344,7 +2362,8 @@ async function carregar(){
     return {_id:String(a.id), data:a.data, categoria:a.categoria, modo:a.modo, nf:a.nf, autor, criadoEm:a.criado_em, linhas:a.linhas||[]};
   });
   buildConsumo();
-  if (perfilAtual() === 'admin') { await carregarPresenca(); try { await carregarUnidades(); pintarSeletores(); } catch(e) {} }
+  if (pode('online') || podeVer('auditoria')) await carregarPresenca();
+  if (perfilAtual() === 'admin' || podeVer('usuarios') || podeVer('unidades')) { try { await carregarUnidades(); pintarSeletores(); } catch(e) {} }
   S.ready = true;
   setSync('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}));
 }
@@ -2416,7 +2435,7 @@ async function boot(){
   setInterval(async () => {
     if (!S.ready || !S.uid) return;
     heartbeat(true);
-    if (perfilAtual() === 'admin' && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'cadastro' && cadAba() === 'usuarios') renderFundo(); }
+    if (pode('online') && !document.hidden) { await carregarPresenca(); renderMe(); renderOnlinePop(); if (route() === 'cadastro' && cadAba() === 'usuarios') renderFundo(); }
   }, 30000);
 }
 render();
