@@ -2603,7 +2603,29 @@ function dbErr(e){
 // ---------- dados ----------
 const CFG = window.INSUMOS_CONFIG || {};
 const configOk = CFG.supabaseUrl && CFG.supabaseAnonKey && !/COLE_AQUI/.test(CFG.supabaseUrl + CFG.supabaseAnonKey);
-const sb = configOk && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{storageKey:'biolab-insumos'}}) : null;
+// ---------- segurança da sessão ----------
+// A sessão fica só nesta aba/janela (sessionStorage): fechou o navegador, precisa entrar de novo.
+// Antes ela ficava salva no computador (localStorage) e quem abrisse o site depois entrava como a última pessoa.
+const SESSAO_KEY = 'biolab-sessao';
+try { localStorage.removeItem('biolab-insumos'); Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+const armazenamentoSessao = {
+  getItem: k => { try { return sessionStorage.getItem(k); } catch(e) { return null; } },
+  setItem: (k, v) => { try { sessionStorage.setItem(k, v); } catch(e) {} },
+  removeItem: k => { try { sessionStorage.removeItem(k); } catch(e) {} },
+};
+// nunca aceitar sessão vinda no endereço (#access_token=...): um link copiado não pode logar outra pessoa
+if (/access_token=|refresh_token=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+const sb = configOk && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey,
+  {auth:{storageKey:SESSAO_KEY, storage:armazenamentoSessao, persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}}) : null;
+// Sai sozinho depois de 30 minutos sem uso (computadores compartilhados do laboratório)
+const INATIVO_MIN = 30;
+let ultimoUso = Date.now();
+['pointerdown','keydown','wheel','touchstart'].forEach(ev => document.addEventListener(ev, () => { ultimoUso = Date.now(); }, {passive:true, capture:true}));
+setInterval(async () => {
+  if (!S.uid || Date.now() - ultimoUso < INATIVO_MIN * 60000) return;
+  ultimoUso = Date.now();
+  await sair(); authMsg(`Sua sessão foi encerrada após ${INATIVO_MIN} minutos sem uso. Entre novamente.`);
+}, 30000);
 const emailDe = usuario => `${String(usuario).trim().toLowerCase()}@${CFG.dominioUsuarios || 'usuarios.insumos-sj.app'}`;
 
 // ---------- unidades ----------
