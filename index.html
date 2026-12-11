@@ -191,6 +191,12 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+.ic-acoes{display:inline-flex;gap:4px;align-items:center}
+.ic-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--accent);cursor:pointer}
+.ic-btn .ic{width:18px;height:18px}
+.ic-btn:hover{background:var(--accent-soft);border-color:var(--line)} .ic-btn.crit{color:var(--crit)} .ic-btn.crit:hover{background:var(--crit-soft)} .ic-btn.ok{color:var(--ok)}
+.ic-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:860px){.ic-btn{width:40px;height:40px}}
 .cores{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.cor{position:relative;cursor:pointer}.cor input{position:absolute;opacity:0;inset:0;margin:0}
 .cor span{display:block;width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}.cor input:checked + span{box-shadow:0 0 0 2px var(--ink)}.cor input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 /* quantidade dentro dos filtros: "selo" legível no claro, no escuro e com o filtro selecionado */
@@ -482,6 +488,17 @@ tr.inativo td{color:var(--muted)}
     <h1 style="font-size:20px">Acesso aguardando liberação</h1>
     <p id="pend-txt" class="muted" style="margin:0"></p>
     <div class="row"><button type="button" class="primary" data-act="recarregar">Verificar de novo</button><button type="button" data-act="sair">Sair</button></div>
+  </div>
+</section>
+
+<section id="trocar-senha" class="auth" hidden>
+  <div class="authcard">
+    <h1 style="font-size:20px">Crie uma senha nova</h1>
+    <p class="muted" style="margin:0">Por segurança, defina agora uma senha só sua para continuar.</p>
+    <label class="f">Nova senha (mín. 6)<input id="ts-1" type="password" autocomplete="new-password"></label>
+    <label class="f">Repita a nova senha<input id="ts-2" type="password" autocomplete="new-password"></label>
+    <p id="ts-msg" class="delta-neg" role="alert" style="margin:0"></p>
+    <div class="row"><button type="button" class="primary" data-act="senhaObrigatoria">Salvar e entrar</button><button type="button" data-act="sair">Sair</button></div>
   </div>
 </section>
 
@@ -1773,6 +1790,7 @@ document.addEventListener('click', e => {
     case 'senhaPropriaSalvar': salvarSenhaPropria(); return;
     case 'usrEdit': S.usrEdit = id || null; S.usrConfirm = null; S.usrSenha = null; break;
     case 'usrSenha': S.usrSenha = id || null; S.usrEdit = null; break;
+    case 'senhaObrigatoria': senhaObrigatoria(); return;
     case 'usrConfirm': S.usrConfirm = id || null; break;
     case 'usrCriar': usrCriar(); return;
     case 'biTop': biDraft().top = b.dataset.modo; break;
@@ -1813,14 +1831,15 @@ document.addEventListener('click', e => {
       { const fn = funcoesDe('ue-fn'); const novoPerfil = id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil; const tl = novoPerfil === 'analista' ? telasDe('ue-tl') : novoPerfil === 'coordenador' ? telasDe('ue-tc') : null;
         if (tl && !Object.keys(tl).length) { S.usrEdit = id; return toast(`Marque pelo menos uma tela para o ${perfilNome(novoPerfil)}.`); }
         usrUpdate(u, {nome:$('#ue-nome')?.value.trim() || u.nome, cargo:$('#ue-cargo')?.value.trim() ?? '', setor:$('#ue-setor')?.value.trim() ?? '', perfil: id === S.uid ? 'admin' : $('#ue-perfil')?.value || u.perfil}, 'Usuário atualizado.', marcadas('ue-un'),
-        fn.aut !== !!u.podeAutorizar || fn.forn !== !!u.podeFornecedor ? fn : null, tl); } return; }
+        fn.aut !== !!u.podeAutorizar || fn.forn !== !!u.podeFornecedor ? fn : null, tl, !!$('#ue-trocar')?.checked !== !!u.trocarSenha ? !!$('#ue-trocar')?.checked : null); } return; }
     case 'usrAtivo': { const u = usrById(id); if (!u || !pode('usuarios') || id === S.uid) return;
       usrUpdate(u, {ativo: u.ativo === false}, u.ativo === false ? 'Acesso reativado.' : 'Acesso desativado.'); return; }
     case 'usrSenhaSalvar': { if (!pode('usuarios')) return; const s = $('#us-senha')?.value || '';
       if (s.length < 6) { toast('A senha precisa ter pelo menos 6 caracteres.'); return; }
-      sb.rpc('admin_redefinir_senha', {p_id:id, p_senha:s}).then(({error}) => { if (error) dbErr(error); else { toast('Senha redefinida.'); S.usrSenha = null; render(); } }); return; }
-    case 'usrDelete': { if (!pode('usuarios') || id === S.uid) return; S.usrConfirm = null; S.busy = true;
-      sb.rpc('admin_remover_usuario', {p_id:id}).then(async ({error}) => { if (error) dbErr(error); else { toast('Usuário apagado.'); await carregar(); } S.busy = false; render(); }); return; }
+      { const trocar = !!$('#us-trocar')?.checked;
+        sb.rpc('admin_redefinir_senha', {p_id:id, p_senha:s}).then(async ({error}) => { if (error) return dbErr(error);
+          try { await exigirTroca(id, trocar); } catch(e) { dbErr(e); }
+          toast(trocar ? 'Senha redefinida. A pessoa vai criar uma senha nova no próximo acesso.' : 'Senha redefinida.'); S.usrSenha = null; await carregar(); render(); }); } return; }
     default: return;
   }
   render();
@@ -1894,6 +1913,17 @@ function renderSenhaPropria(){
     <button class="primary" data-act="senhaPropriaSalvar">Salvar nova senha</button><button data-act="senhaPropria">Cancelar</button></div>`;
   $('#sp-1').focus();
 }
+async function senhaObrigatoria(){
+  const a = $('#ts-1').value, b = $('#ts-2').value, msg = $('#ts-msg');
+  if (a.length < 6) { msg.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
+  if (a !== b) { msg.textContent = 'As senhas não conferem.'; return; }
+  const {error} = await sb.auth.updateUser({password:a});
+  if (error) { msg.textContent = /same|different|igual/i.test(error.message || '') ? 'A senha nova precisa ser diferente da provisória.' : (error.message || 'Não foi possível trocar a senha.'); return; }
+  const {error:e2} = await sb.rpc('senha_trocada', {});
+  if (e2) { msg.textContent = e2.message || 'Não foi possível concluir.'; return; }
+  $('#ts-1').value = ''; $('#ts-2').value = ''; msg.textContent = '';
+  toast('Senha criada. Bem-vindo!'); iniciarSessao();
+}
 async function salvarSenhaPropria(){
   const a = $('#sp-1').value, b = $('#sp-2').value;
   if (a.length < 6) return toast('A senha precisa ter pelo menos 6 caracteres.');
@@ -1943,6 +1973,7 @@ function ultimaAtividade(id){
   return a ? `${fmtD(a.data)}${fmtH(a.criadoEm) ? ' às ' + fmtH(a.criadoEm) : ''}` : '—';
 }
 // Perfil na lista de usuários: telas e funções ficam ocultas e aparecem ao passar o mouse (ou tocar) no perfil
+const IC_USR = {edit:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>', key:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>', off:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg>', on:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>'};
 function perfilCelula(u){
   const telas = POR_TELA.includes(u.perfil) ? (listaTelas(u.perfil).filter(([k]) => u.telas?.[k]).map(([k, nm]) => `<span class="pill ${u.telas[k] === 'alterar' ? 'ok' : 'neu'}" title="${u.telas[k] === 'alterar' ? 'Ver e alterar' : 'Ver'}">${esc(nm.replace('Cadastro › ', ''))}${u.telas[k] === 'alterar' ? ' ✎' : ''}</span>`).join('') || '<span class="pill warn">Nenhuma tela</span>') : '';
   const funcs = u.perfil !== 'admin' && (u.podeAutorizar || u.podeFornecedor) ? `${u.podeAutorizar ? '<span class="pill neu">Autoriza pedidos</span>' : ''}${u.podeFornecedor ? '<span class="pill neu">Pede ao fornecedor</span>' : ''}` : '';
@@ -1987,8 +2018,7 @@ function vUsuarios(){
   const pendHtml = pend.length ? `<section class="panel stack" style="gap:10px;border-color:var(--warn)"><h3>Aguardando liberação <span class="muted" style="font-weight:400">(${pend.length})</span></h3>
     <div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Conta criada</th><th>Perfil</th><th></th></tr></thead><tbody>
     ${pend.map(u => `<tr><td>${pessoa(u._id)}</td><td>${fmtD(u.criadoEm)} ${fmtH(u.criadoEm) ? 'às ' + fmtH(u.criadoEm) : ''}</td><td>${selPerfil('pend-perfil-' + u._id, 'analista')}<div class="muted" style="font-size:12px;margin-top:4px">Unidade: ${esc(unidadeAtual()?.nome || '')}</div></td>
-      <td style="white-space:nowrap">${!admin ? '' : S.usrConfirm === u._id ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Recusar e apagar</button> <button class="sm" data-act="usrConfirm" data-id="">Cancelar</button>` :
-      `<button class="primary sm" data-act="usrLiberar" data-id="${esc(u._id)}">Liberar acesso</button> <button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Recusar</button>`}</td></tr>`).join('')}
+      <td style="white-space:nowrap">${!admin ? '' : `<button class="primary sm" data-act="usrLiberar" data-id="${esc(u._id)}">Liberar acesso</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>` : '';
 
   const rows = lista.map(u => {
@@ -1996,11 +2026,13 @@ function vUsuarios(){
     return `<tr class="${ed || sen ? 'aberta' : ''}"><td>${pessoa(u._id, esc([u.cargo, u.setor].filter(Boolean).join(' · ')))}</td>
       <td>${perfilCelula(u)}</td>
       <td>${unidadesTexto(u)}</td>
-      <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}</td>
+      <td>${u.ativo === false ? '<span class="pill warn">Desativado</span>' : '<span class="pill ok">Ativo</span>'}${u.trocarSenha && u.ativo !== false ? '<div style="margin-top:4px"><span class="pill neu" title="A pessoa vai definir uma senha nova ao entrar">Troca de senha pendente</span></div>' : ''}</td>
       <td>${ultimoAcesso(u._id)}</td>
       <td>${ultimaAtividade(u._id)}</td>
-      <td style="white-space:nowrap">${!podeMexer(u) ? (isMe && !souAdmin ? '<span class="muted" style="font-size:12px">você</span>' : '') : conf ? `<button class="danger sm" data-act="usrDelete" data-id="${esc(u._id)}">Apagar usuário</button> <button class="sm" data-act="usrConfirm" data-id="">Manter</button>` :
-        `<button class="ghost sm" data-act="usrEdit" data-id="${esc(u._id)}">Editar</button><button class="ghost sm" data-act="usrSenha" data-id="${esc(u._id)}">Redefinir senha</button>${isMe ? '' : `<button class="ghost sm" data-act="usrAtivo" data-id="${esc(u._id)}">${u.ativo === false ? 'Reativar' : 'Desativar'}</button><button class="ghost sm" data-act="usrConfirm" data-id="${esc(u._id)}" style="color:var(--crit)">Apagar</button>`}`}</td></tr>
+      <td style="white-space:nowrap">${!podeMexer(u) ? (isMe && !souAdmin ? '<span class="muted" style="font-size:12px">você</span>' : '') :
+        `<span class="ic-acoes"><button class="ic-btn" data-act="usrEdit" data-id="${esc(u._id)}" title="Editar" aria-label="Editar ${esc(u.nome || u.usuario)}">${IC_USR.edit}</button><button class="ic-btn" data-act="usrSenha" data-id="${esc(u._id)}" title="Redefinir senha" aria-label="Redefinir senha de ${esc(u.nome || u.usuario)}">${IC_USR.key}</button>${isMe ? '' : u.ativo === false
+          ? `<button class="ic-btn ok" data-act="usrAtivo" data-id="${esc(u._id)}" title="Reativar" aria-label="Reativar ${esc(u.nome || u.usuario)}">${IC_USR.on}</button>`
+          : `<button class="ic-btn crit" data-act="usrAtivo" data-id="${esc(u._id)}" title="Desativar" aria-label="Desativar ${esc(u.nome || u.usuario)}">${IC_USR.off}</button>`}</span>`}</td></tr>
       ${ed ? `<tr class="detail"><td colspan="7"><div class="form">
         <label class="f w2">Nome<input id="ue-nome" value="${esc(u.nome||'')}"></label>
         <label class="f">Perfil${isMe ? `<select id="ue-perfil" disabled><option value="admin">Administrador</option></select>` : selPerfil('ue-perfil', u.perfil)}</label>
@@ -2010,10 +2042,12 @@ function vUsuarios(){
         ${telasCheck('ue-tl', u.telas, u.perfil, 'analista')}
         ${telasCheck('ue-tc', u.telas, u.perfil, 'coordenador')}
         ${funcoesCheck('ue-fn', u)}
+        <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="ue-trocar" ${u.trocarSenha ? 'checked' : ''}> Alterar a senha no próximo acesso</label>
       </div><div class="row" style="margin-top:12px"><button class="primary" data-act="usrSaveEdit" data-id="${esc(u._id)}">Salvar</button><button data-act="usrEdit" data-id="">Cancelar</button></div></td></tr>` : ''}
       ${sen ? `<tr class="detail"><td colspan="7"><div class="row"><label class="f" style="min-width:220px">Nova senha para @${esc(u.usuario)} (mín. 6)<input id="us-senha" type="text" autocomplete="off"></label>
+        <label class="chk"><input type="checkbox" id="us-trocar" checked> Alterar a senha no próximo acesso</label>
         <button class="primary" data-act="usrSenhaSalvar" data-id="${esc(u._id)}">Definir senha</button><button data-act="usrSenha" data-id="">Cancelar</button>
-        <span class="muted" style="font-size:12.5px">Passe a senha à pessoa e peça para ela trocar em “Trocar senha” depois de entrar.</span></div></td></tr>` : ''}`;
+        <span class="muted" style="font-size:12.5px">Passe a senha provisória à pessoa. Com a opção marcada, ela cria uma senha nova assim que entrar.</span></div></td></tr>` : ''}`;
   }).join('');
 
   return `<div class="stack">${head}${onlineHtml()}${pendHtml}
@@ -2195,6 +2229,10 @@ function telasCheck(prefixo, telas, perfil, tipo){
     <span class="muted" style="font-size:12px;flex-basis:100%">${tipo === 'coordenador' ? 'O Coordenador só vê as telas marcadas, nas unidades marcadas acima. Em Painel, Preços, BI e Auditoria, “Ver e alterar” é igual a “Ver”.' : 'O Analista só vê as telas marcadas, nas unidades marcadas acima. Usuários, Unidades, BI e Auditoria são só do Administrador e do Coordenador.'}${souAdmin ? '' : ' Você só pode liberar o acesso que você mesmo tem.'}</span></fieldset>`;
 }
 const telasDe = prefixo => { const o = {}; document.querySelectorAll(`#${prefixo} select[data-tela]`).forEach(x => { if (x.value) o[x.dataset.tela] = x.value; }); return o; };
+async function exigirTroca(uid, exigir){
+  const {error} = await sb.rpc('admin_exigir_troca_senha', {p_id:uid, p_exigir:exigir});
+  if (error) throw (/admin_exigir_troca_senha|schema cache|function/i.test(error.message || '') ? new Error('Para pedir a troca de senha no próximo acesso, rode o arquivo 27-troca-senha-proximo-acesso.sql no Supabase.') : error);
+}
 async function definirTelas(uid, telas){
   const {error} = await sb.rpc('admin_definir_telas', {p_id:uid, p_telas:telas});
   if (error) throw (/admin_definir_telas|schema cache|function/i.test(error.message || '') ? new Error('Para usar o perfil Analista, rode o arquivo 18-perfil-analista.sql no Supabase.') : error);
@@ -2250,14 +2288,15 @@ function novoUsuarioHtml(selPerfil){
       ${telasCheck('nu-tc', n.telas, n.perfil || 'analista', 'coordenador')}
       ${funcoesCheck('nu-fn', {podeAutorizar:n.fnAut, podeFornecedor:n.fnForn})}
     </div>
-    <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa e peça para ela trocar a senha em “Trocar senha” no primeiro acesso.</span>
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="nu-trocar" ${n.trocar === false ? '' : 'checked'}> Alterar a senha no próximo acesso</label>
+    <div class="row spread"><span class="muted" style="font-size:12.5px;max-width:70ch">Passe o usuário e a senha provisória à pessoa. Com “Alterar a senha no próximo acesso” marcado, ela cria uma senha nova assim que entrar.</span>
       <button class="primary" data-act="usrCriar" ${S.busy ? 'disabled' : ''}>Cadastrar usuário</button></div>
   </section>`;
 }
 async function usrCriar(){
   if (!pode('usuarios') || S.busy) return;
   const g = id => ($(id)?.value || '').trim();
-  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'analista', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, telas: telasDe(g('#nu-perfil') === 'coordenador' ? 'nu-tc' : 'nu-tl')};
+  const n = {nome:g('#nu-nome'), usuario:g('#nu-usuario').toLowerCase(), senha:$('#nu-senha')?.value || '', perfil:g('#nu-perfil') || 'analista', cargo:g('#nu-cargo'), setor:g('#nu-setor'), unidades:marcadas('nu-un'), fnAut: funcoesDe('nu-fn').aut, fnForn: funcoesDe('nu-fn').forn, trocar: !!$('#nu-trocar')?.checked, telas: telasDe(g('#nu-perfil') === 'coordenador' ? 'nu-tc' : 'nu-tl')};
   S.novoUsr = n;
   if (!n.nome) return toast('Informe o nome.');
   if (!usuarioValido(n.usuario)) return toast('Usuário deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.');
@@ -2276,6 +2315,7 @@ async function usrCriar(){
     const r = await sb.rpc('admin_atualizar_usuario', {p_id:id, p_nome:n.nome, p_cargo:n.cargo, p_setor:n.setor, p_perfil:n.perfil, p_ativo:true});
     if (r.error) throw r.error;
     await definirUnidades(id, n.unidades);
+    if (n.trocar) { try { await exigirTroca(id, true); } catch(e) { toast('Usuário criado, mas a troca de senha no próximo acesso não foi marcada: ' + e.message); } }
     if (POR_TELA.includes(n.perfil)) { try { await definirTelas(id, n.telas); } catch(e) { toast('Usuário criado, mas as telas não foram gravadas: ' + e.message); } }
     if (n.fnAut || n.fnForn) { try { await definirFuncoes(id, {aut:n.fnAut, forn:n.fnForn}); } catch(e) { toast('Usuário criado, mas as funções de pedido não foram gravadas: ' + e.message); } }
     toast(`${n.nome} cadastrado como ${perfilNome(n.perfil)}. Login: ${n.usuario}`);
@@ -2284,7 +2324,7 @@ async function usrCriar(){
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
-async function usrUpdate(u, patch, msg, unidades, funcoes, telas){
+async function usrUpdate(u, patch, msg, unidades, funcoes, telas, trocar){
   S.busy = true;
   try {
     const x = {...u, ...patch};
@@ -2293,6 +2333,7 @@ async function usrUpdate(u, patch, msg, unidades, funcoes, telas){
     if (unidades) await definirUnidades(u._id, unidades);
     if (funcoes) await definirFuncoes(u._id, funcoes);
     if (telas) await definirTelas(u._id, telas);
+    if (trocar != null) await exigirTroca(u._id, trocar);
     if (msg) toast(msg);
     await carregar();
   } catch(e) { dbErr(e); }
@@ -2637,7 +2678,7 @@ async function carregar(){
   // lotes vencidos ou perto de vencer (só alerta; precisa do arquivo 13 no banco)
   try { const v = await sb.rpc('validades', {p_unidade:S.unidade, p_dias:90}); S.validades = v.error ? null : (v.data || []); } catch(e) { S.validades = null; }
   S.usuarios = (perfis.data||[]).map(u => ({_id:u.id, usuario:u.usuario, nome:u.nome, cargo:u.cargo, setor:u.setor, perfil:u.perfil, ativo:u.ativo, criadoEm:u.criado_em, liberadoAntes: !!u.liberado_em,
-    podeAutorizar: !!u.pode_autorizar_pedido, podeFornecedor: !!u.pode_pedir_fornecedor, telas: u.telas && typeof u.telas === 'object' ? u.telas : {}})).map(comoAnalista);
+    podeAutorizar: !!u.pode_autorizar_pedido, podeFornecedor: !!u.pode_pedir_fornecedor, telas: u.telas && typeof u.telas === 'object' ? u.telas : {}, trocarSenha: !!u.trocar_senha})).map(comoAnalista);
   S.names = {}; S.usuarios.forEach(u => S.names[u._id] = u.nome || u.usuario);
   S.atual = (atual.data||[]).map(a => {
     let autor = a.autor;
@@ -2657,6 +2698,7 @@ function setSync(txt){ const el = $('#sync'); if (el) el.innerHTML = `${esc(txt)
 function mostrar(tela){
   if (tela !== 'app') { S.maisAberto = false; const bn = $('#bottomnav'); if (bn) bn.hidden = true; renderSheet?.(); }
   $('#auth').hidden = tela !== 'auth'; $('#pendente').hidden = tela !== 'pendente'; $('#app').hidden = tela !== 'app';
+  const ts = $('#trocar-senha'); if (ts) ts.hidden = tela !== 'trocar';
 }
 function authMsg(t, ok){ const m = $('#auth-msg'); m.textContent = t || ''; m.className = ok ? 'muted' : 'delta-neg'; }
 const usuarioValido = u => /^[a-z0-9._-]{3,30}$/.test(u);
@@ -2684,6 +2726,8 @@ async function iniciarSessao(){
     $('#pend-txt').textContent = me ? `Olá, ${me.nome || me.usuario}. Sua conta (@${me.usuario}) foi criada, mas ainda não foi liberada ou está desativada. Peça a um administrador do sistema para liberar seu acesso na aba Usuários.` : 'Não encontramos seu cadastro. Fale com um administrador.';
     mostrar('pendente'); return;
   }
+  // primeiro acesso ou senha redefinida: precisa criar uma senha nova antes de usar o sistema
+  if (me.trocar_senha) { mostrar('trocar'); setTimeout(() => $('#ts-1')?.focus(), 50); return; }
   S.usuarios = [{_id:me.id, usuario:me.usuario, nome:me.nome, perfil:me.perfil, ativo:me.ativo, telas: me.telas || {}, podeAutorizar: !!me.pode_autorizar_pedido, podeFornecedor: !!me.pode_pedir_fornecedor}].map(comoAnalista);   // provisório, para saber o perfil
   try { await carregarUnidades(); } catch(e) { dbErr(e); }
   if (gen !== S.gen) return;
