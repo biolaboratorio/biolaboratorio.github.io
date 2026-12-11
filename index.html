@@ -1534,6 +1534,10 @@ async function nfSave(){
   if (!pode('notas')) return;
   const d = S.nf; const msg = $('#nf-msg');
   if (!d.numero.trim()) { msg.textContent = 'Informe o número da nota.'; return; }
+  // mesma NF do mesmo fornecedor não pode ser cadastrada duas vezes (o banco também confere)
+  const nfNorm = v => String(v || '').trim().toLowerCase().replace(/[^0-9a-z]/g, '').replace(/^0+/, '') || '0';
+  const repetida = S.notas.find(n => n._id !== d.editId && nfNorm(n.numero) === nfNorm(d.numero) && norm(n.fornecedor || '') === norm(d.fornecedor || ''));
+  if (repetida) { msg.textContent = `Já existe a NF ${repetida.numero} do fornecedor ${repetida.fornecedor || '(sem fornecedor)'} (emitida em ${fmtD(repetida.data)}). A mesma nota não pode ser cadastrada duas vezes.`; $('#nf-numero')?.focus(); return; }
   if (!d.data) { msg.textContent = 'Informe a data de emissão.'; return; }
   const itens = [];
   for (const l of d.linhas) {
