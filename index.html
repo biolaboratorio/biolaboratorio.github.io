@@ -1668,7 +1668,7 @@ function vItens(){
       <label class="f">Saldo${i ? ' (gera ajuste no histórico)' : ' inicial'}<input id="ie-saldo" inputmode="decimal" value="${esc(i?.saldo ?? 0)}"></label>
       <label class="f">Categoria<select id="ie-cat">${CATS.map(x => `<option value="${x.id}" ${x.id===(i?.cat || (todos ? CATS[0]?.id : c))?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <label class="f">Último preço (R$)<input id="ie-preco" inputmode="decimal" value="${esc(i?.ultimoPreco ?? '')}"></label>
-      <label class="f" style="grid-column:1/-1">Observação<input id="ie-obs" value="${esc(i?.obs||'')}" placeholder="Validade, lote, uso…"></label>
+      <label class="f" style="grid-column:1/-1">Observação<input id="ie-obs" value="${esc(i?.obs||'')}" placeholder="Ex.: armazenar refrigerado, uso exclusivo do setor…"></label>
     </div><div class="row" style="margin-top:12px"><button class="primary" data-act="itemSave" data-id="${esc(i?.id||'')}">${i ? 'Salvar item' : 'Adicionar item'}</button><button data-act="itemCancel">Cancelar</button><span id="ie-msg" class="delta-neg" role="alert"></span></div></td></tr>`;
   const rows = itens.map(i => {
     const st = status(i);
