@@ -197,6 +197,7 @@ tr.inativo td{color:var(--muted)}
 .chip .muted{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:600;
   background:var(--sunk);color:var(--muted);font-variant-numeric:tabular-nums}
 .chip[aria-pressed="true"] .muted{background:color-mix(in srgb, var(--accent-ink) 22%, transparent);color:var(--accent-ink)}
+.sit-res{gap:8px;flex-wrap:nowrap}@media (max-width:860px){td .row.sit-res{flex-wrap:wrap;white-space:normal}}
 .cat-linha{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:2px}
 .nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--crit);color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 #bottomnav a{position:relative} #bottomnav .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
@@ -767,9 +768,24 @@ function vPainel(){
   </div>`;
 }
 // Alerta de validade: lotes vencidos (até 90 dias atrás) ou que vencem nos próximos 90 dias, de itens com saldo
+async function loteConfirmar(k){
+  if (S.busy) return;
+  const [item, lote, validade, nf] = k.split('|');
+  const destino = $('#lote-destino')?.value || '', obs = ($('#lote-obs')?.value || '').trim(), msg = $('#lote-msg');
+  if (destino === 'Outro' && obs.length < 3) { if (msg) msg.textContent = 'Descreva o que foi feito com o lote.'; return; }
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc('resolver_lote', {p_unidade:S.unidade, p_item:item, p_lote:lote, p_validade:validade, p_nf:nf, p_destino:destino, p_obs:obs});
+    if (error) throw (/resolver_lote|schema cache|function/i.test(error.message || '') ? new Error('Para resolver lotes, rode o arquivo 25-resolver-lote-e-auditoria.sql no Supabase.') : error);
+    toast(`Lote ${lote} resolvido (${destino.toLowerCase()}). Ele saiu do alerta e ficou registrado na Auditoria.`); S.loteResolver = null;
+    await carregar();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
 function diasAte(iso){ const [a,m,d] = iso.split('-').map(Number); const [ha,hm,hd] = today().split('-').map(Number); return Math.round((Date.UTC(a,m-1,d) - Date.UTC(ha,hm-1,hd)) / 864e5); }
 function validadesHtml(){
   if (!Array.isArray(S.validades)) return '';
+  const podeResolver = pode('itens') || pode('lancar');
   const itens = {}; allItems().forEach(i => itens[i.id] = i);
   const lotes = S.validades.filter(v => itens[v.item_id] && Number(itens[v.item_id].saldo) > 0)
     .map(v => ({...v, dias: diasAte(v.validade), it: itens[v.item_id]}))
@@ -783,9 +799,15 @@ function validadesHtml(){
     <div class="row spread"><h3>Validade dos lotes <span class="muted" style="font-weight:400">(próximos 90 dias)</span></h3>
       <div class="chips">${chip('todos','Todos', todos.length)}${chip('vencidos','Vencidos', venc)}${chip('30','Até 30 dias', ate30)}</div></div>
     ${todos.length ? `<div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th>Lote</th><th>Validade</th><th>NF</th><th class="n">Qtd na nota</th><th>Situação</th></tr></thead><tbody>
-      ${lotes.map(v => `<tr><td>${esc(v.nome)}</td><td><span class="row" style="gap:6px">${capDot(v.categoria)}${esc(CATNAME[v.categoria] || '')}</span></td><td class="num">${esc(v.lote)}</td><td class="num">${fmtD(v.validade)}</td><td class="num">${v.nf ? esc(v.nf) : '—'}</td><td class="n">${v.qtd != null ? `${fmtN(v.qtd)} <span class="muted">${esc(v.it.unidade || '')}</span>` : '—'}</td><td>${sit(v.dias)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">Nenhum lote neste filtro.</td></tr>`}
+      ${lotes.map(v => { const k = [v.item_id, v.lote, v.validade, v.nf || ''].join('|'), aberto = S.loteResolver === k;
+        return `<tr class="${aberto ? 'aberta' : ''}"><td>${esc(v.nome)}</td><td><span class="row" style="gap:6px">${capDot(v.categoria)}${esc(CATNAME[v.categoria] || '')}</span></td><td class="num">${esc(v.lote)}</td><td class="num">${fmtD(v.validade)}</td><td class="num">${v.nf ? esc(v.nf) : '—'}</td><td class="n">${v.qtd != null ? `${fmtN(v.qtd)} <span class="muted">${esc(v.it.unidade || '')}</span>` : '—'}</td><td><span class="row sit-res">${sit(v.dias)}${podeResolver && !aberto ? `<button class="sm" data-act="loteResolver" data-id="${esc(k)}">Resolver</button>` : ''}</span></td></tr>
+        ${aberto ? `<tr class="detail"><td colspan="7"><div class="form">
+          <label class="f">O que foi feito com o lote<select id="lote-destino">${['Utilizado','Descartado','Devolvido ao fornecedor','Outro'].map(o => `<option>${o}</option>`).join('')}</select></label>
+          <label class="f w2">Observação<input id="lote-obs" maxlength="300" placeholder="Opcional (obrigatória em “Outro”)"></label></div>
+          <div id="lote-msg" class="delta-neg" role="alert" style="margin-top:6px"></div>
+          <div class="row" style="margin-top:8px"><button class="primary sm" data-act="loteConfirmar" data-id="${esc(k)}" ${S.busy ? 'disabled' : ''}>Confirmar e tirar do alerta</button><button class="sm" data-act="loteResolver" data-id="">Cancelar</button></div></td></tr>` : ''}`; }).join('') || `<tr><td colspan="7" class="empty">Nenhum lote neste filtro.</td></tr>`}
       </tbody></table></div>
-      <p class="muted" style="margin:0;font-size:12px">Somente alerta, com base no lote e na validade informados nas notas fiscais. Aparecem os itens que ainda têm saldo; o estoque não é alterado.${ate90 ? ` ${ate90} lote${ate90 === 1 ? '' : 's'} vence${ate90 === 1 ? '' : 'm'} entre 31 e 90 dias.` : ''}</p>`
+      <p class="muted" style="margin:0;font-size:12px">Somente alerta, com base no lote e na validade informados nas notas fiscais. Aparecem os itens que ainda têm saldo; o estoque não é alterado. Use “Resolver” para tirar um lote do alerta (fica registrado na Auditoria).${ate90 ? ` ${ate90} lote${ate90 === 1 ? '' : 's'} vence${ate90 === 1 ? '' : 'm'} entre 31 e 90 dias.` : ''}</p>`
     : `<div class="panel empty">Nenhum lote vencido ou vencendo nos próximos 90 dias. Informe o lote e a validade ao lançar as notas fiscais para acompanhar aqui.</div>`}
   </section>`;
 }
@@ -1726,6 +1748,8 @@ document.addEventListener('click', e => {
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
     case 'nfConfirm': S.nfConfirm = id || null; S.nfMotivo = ''; break;
     case 'valFiltro': S.valFiltro = b.dataset.cat; break;
+    case 'loteResolver': S.loteResolver = id || null; break;
+    case 'loteConfirmar': loteConfirmar(id); return;
     case 'nfSoExcluidas': S.nfSoExcluidas = !S.nfSoExcluidas; S.nfOpen = null; S.nfConfirm = null; break;
     case 'nfDelete': nfDelete(id); return;
     case 'nfEdit': nfEdit(id); return;
@@ -2444,7 +2468,7 @@ async function audCarregar(){
   } catch(e) { dbErr(e); }
   a.loading = false; render();
 }
-const AREAS_EV = {itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais'};
+const AREAS_EV = {itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais', pedidos:'Solicitação de Material', lotes:'Validade dos lotes', usuarios:'Usuários', unidades:'Unidades'};
 function audFiltrados(){
   const a = audDraft(); const q = norm(a.q);
   return a.rows.filter(r => (!a.tipo || r.modo === a.tipo) && (!a.cat || r.categoria === a.cat) && (!a.usr || r.autor === a.usr) &&
@@ -2488,7 +2512,7 @@ function vAuditoria(){
     else {
       const q = norm(a.q);
       const ev = a.eventos.filter(x => (!a.area || x.area === a.area) && (!q || norm(x.alvo).includes(q) || norm(JSON.stringify(x.detalhes || '')).includes(q)));
-      const cls = ac => /Desativ|Exclu/.test(ac) ? 'crit' : /Reativ|Cadastr|Criad/.test(ac) ? 'ok' : 'neu';
+      const cls = ac => /Desativ|Exclu|Recusad|Cancelad|Removid|retirada|Desconect/.test(ac) ? 'crit' : /Reativ|Cadastr|Criad|Autorizad|resolvido|liberada|lançada/.test(ac) ? 'ok' : 'neu';
       const det = d => !d ? '' : [...(d.mudancas || []), d.motivo ? 'Motivo: ' + d.motivo : '', d.categoria && !d.mudancas ? 'Categoria: ' + (CATNAME[d.categoria] || d.categoria) : ''].filter(Boolean).map(esc).join('<br>');
       corpo = `<div class="muted">${ev.length} registro${ev.length === 1 ? '' : 's'} de cadastro no período</div>
       <div class="tablewrap"><table><thead><tr><th>Registrado em</th><th>Área</th><th>Ação</th><th>O quê</th><th>Usuário</th><th>Detalhes</th></tr></thead><tbody>
@@ -2509,7 +2533,7 @@ function vAuditoria(){
   }
   return `<div class="stack">
     <div class="row spread"><div><div class="eyebrow">Rastreabilidade</div><h2>Auditoria</h2>
-      <p class="muted" style="margin:6px 0 0;max-width:72ch">Tudo que mudou o estoque (com os saldos antes e depois) e os cadastros de itens, categorias, fornecedores e notas excluídas, com quem fez e quando. Os registros não podem ser editados nem apagados pelo sistema.</p></div>${tabs}</div>
+      <p class="muted" style="margin:6px 0 0;max-width:72ch">Tudo que mudou o estoque (com os saldos antes e depois) e todos os cadastros e alterações — itens, categorias, fornecedores, notas fiscais, solicitações de material, lotes, usuários e unidades —, com quem fez e quando. Os registros não podem ser editados nem apagados pelo sistema.</p></div>${tabs}</div>
     ${filtros}${corpo}</div>`;
 }
 function audCsv(){
