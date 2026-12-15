@@ -312,6 +312,7 @@ tr.inativo td{color:var(--muted)}
 .ped-pdfs{gap:6px;flex-wrap:wrap}
 .ped-forn{flex:1 1 100%;min-width:0}
 .ped-forn .muted{white-space:normal}
+.un-end{font-size:12px;margin-top:2px;white-space:normal;max-width:420px}
 .unidade-sel span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600}
 .unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
 #unidade-login .unidade-sel{padding:0}
@@ -1157,9 +1158,10 @@ async function pdfPedido(p, forn){
     if (y + ls.length * 13 > H - 130) novaPagina();
     T(M, y, rot, 10, true); ls.forEach((t, k) => T(M + pdfLarg(rot + ' ', 10, true), y + k * 13, t, 10)); y += ls.length * 13 + 6; };
   bloco('Observação:', p.obs_fornecedor);
-  const end = [mz.logradouro, mz.numero, mz.complemento, mz.bairro, [mz.cidade, mz.uf].filter(Boolean).join('/'), mz.cep ? 'CEP ' + fmtCep(mz.cep) : ''].filter(Boolean).join(', ');
+  const end = unEnderecoTxt(un) || unEnderecoTxt(mz);
   bloco('Endereço para Entrega:', end ? `${un.nome || ''} — ${end}` : '');
-  bloco('Contato da unidade:', [mz.telefone, mz.email].filter(Boolean).join(' · '));
+  const temContato = un.contato || un.telefone || un.email;
+  bloco('Contato para Entrega:', (temContato ? [un.contato, un.telefone, un.email] : [mz.telefone, mz.email]).filter(Boolean).join(' · '));
   // assinaturas
   const ya = H - 92;
   L(M + 10, ya, M + 220, ya, 0.8, '0.2 0.2 0.2'); L(D - 220, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
@@ -2044,7 +2046,10 @@ document.addEventListener('click', e => {
     case 'unEdit': S.unEdit = id || null; break;
     case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.');
       const cnpj = ($('#un-cnpj-edit')?.value || '').trim(); if (cnpj && !cnpjValido(cnpj)) return toast('CNPJ inválido. Confira os 14 números.');
-      unSalvar(id, nome, null, cnpj); return; }
+      const end = {}; UN_END.forEach(([k]) => end[k] = ($('#un-end-' + k)?.value || '').trim());
+      if (end.cep && soDigitos(end.cep).length !== 8) return toast('O CEP precisa ter 8 números.');
+      if (end.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(end.email)) return toast('E-mail inválido.');
+      unSalvar(id, nome, null, cnpj, end); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
     case 'unCriar': { const nome = ($('#un-nova')?.value || '').trim(); if (!nome) return toast('Informe o nome da nova unidade.');
       const cnpj = ($('#un-nova-cnpj')?.value || '').trim(); if (cnpj && !cnpjValido(cnpj)) return toast('CNPJ inválido. Confira os 14 números.');
@@ -2593,8 +2598,8 @@ function unidadesAdminHtml(){
     <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>CNPJ</th><th>Matriz</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
     ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr class="aberta"><td colspan="6"><div class="row" style="align-items:flex-end"><label class="f" style="flex:2;min-width:200px">Nome da unidade<input id="un-nome-edit" value="${esc(u.nome)}"></label>
         <label class="f" style="flex:1;min-width:190px">CNPJ da filial<input id="un-cnpj-edit" value="${esc(fmtCnpj(u.cnpj || ''))}" inputmode="numeric" placeholder="00.000.000/0000-00">${cnpjAviso(u.cnpj)}</label>
-        <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
-      : `<tr class="${S.unUsr === u.id ? 'aberta' : ''}"><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td class="num nowrap-d">${u.cnpj ? esc(fmtCnpj(u.cnpj)) : '<span class="muted">—</span>'}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td>
+        </div>${unEnderecoForm(u)}<div class="row"><button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
+      : `<tr class="${S.unUsr === u.id ? 'aberta' : ''}"><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}${unEnderecoTxt(u) ? `<div class="muted un-end" title="Endereço de entrega">${esc(unEnderecoTxt(u))}</div>` : ''}</td><td class="num nowrap-d">${u.cnpj ? esc(fmtCnpj(u.cnpj)) : '<span class="muted">—</span>'}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td>
         <td class="n"><button class="ghost sm un-usr" data-act="unUsr" data-id="${esc(u.id)}" aria-expanded="${S.unUsr === u.id}" title="Ver${pode('usuarios') ? ' e alterar' : ''} quem tem acesso">${IC_USR.on}<b>${cont(u.id)}</b></button></td>
         <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
         <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Editar</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>${S.unUsr === u.id ? unUsuariosHtml(u) : ''}`).join('')}
@@ -2605,13 +2610,30 @@ function unidadesAdminHtml(){
       <span class="muted" style="font-size:12.5px;flex-basis:100%">A unidade nova começa vazia, com as 5 categorias. Depois, cadastre os itens na aba Itens com a unidade selecionada no menu.</span></div>` : ''}
   </section>`;
 }
-async function unSalvar(id, nome, ativa, cnpj){
+const UN_END = [['cep','CEP',''], ['logradouro','Endereço (rua, avenida)','w2'], ['numero','Número',''], ['complemento','Complemento',''], ['bairro','Bairro',''],
+  ['cidade','Cidade',''], ['uf','UF',''], ['contato','Contato para entrega (nome)','w2'], ['telefone','Telefone',''], ['email','E-mail','w2']];
+const unEnderecoTxt = u => [u.logradouro, u.numero, u.complemento, u.bairro, [u.cidade, u.uf].filter(Boolean).join('/'), u.cep ? 'CEP ' + fmtCep(u.cep) : ''].filter(Boolean).join(', ');
+function unEnderecoForm(u){
+  const val = k => k === 'cep' ? fmtCep(u[k] || '') : (u[k] || '');
+  return `<div class="un-end-form"><div class="eyebrow" style="margin:10px 0 6px">Endereço de entrega e contato <span class="muted" style="text-transform:none;letter-spacing:0">· sai no PDF do pedido ao fornecedor</span></div>
+    <div class="form">${UN_END.map(([k, nm, w]) => k === 'uf'
+      ? `<label class="f"><span>${nm}</span><select id="un-end-uf"><option value="">—</option>${UFS.map(x => `<option ${val('uf') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`
+      : `<label class="f ${w}"><span>${nm}</span><input id="un-end-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'type="tel"' : ''} ${k === 'cep' ? 'inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'logradouro' ? 150 : 120}"></label>`).join('')}</div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Sem endereço aqui, o PDF usa o endereço e o telefone da Matriz.</p></div>`;
+}
+async function unSalvar(id, nome, ativa, cnpj, end){
   S.busy = true;
   try { const {data, error} = await sb.rpc('admin_salvar_unidade', {p_id:id, p_nome:nome, p_ativa:ativa}); if (error) throw error;
     // CNPJ da filial (arquivo 30)
     if (cnpj !== undefined && soDigitos(cnpj) !== soDigitos((S.todasUnidades.find(u => u.id === id) || {}).cnpj || '')) {
       const {error:e2} = await sb.rpc('salvar_cnpj_unidade', {p_unidade: id || data, p_cnpj: soDigitos(cnpj)});
       if (e2) throw (/salvar_cnpj_unidade|schema cache|function/i.test(e2.message || '') ? new Error('Para informar o CNPJ das unidades, rode o arquivo 30-cnpj-filiais.sql no Supabase.') : e2);
+    }
+    // endereço de entrega e contato (arquivo 32)
+    const atual = S.todasUnidades.find(u => u.id === id) || {};
+    if (end && UN_END.some(([k]) => (k === 'cep' ? soDigitos(end[k]) : end[k]) !== (atual[k] || ''))) {
+      const {error:e3} = await sb.rpc('salvar_endereco_unidade', {p_unidade: id || data, p_dados: {...end, cep: soDigitos(end.cep)}});
+      if (e3) throw (/salvar_endereco_unidade|schema cache|function/i.test(e3.message || '') ? new Error('Para informar o endereço de entrega das unidades, rode o arquivo 32-endereco-entrega-unidades.sql no Supabase.') : e3);
     }
     await carregarUnidades(); pintarSeletores(); toast(id ? 'Unidade atualizada.' : `Unidade ${nome} criada.`); S.unEdit = null; }
   catch(e) { dbErr(e); }
