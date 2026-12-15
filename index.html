@@ -572,7 +572,7 @@ function definirCategorias(lista){
   Object.keys(CATNAME).forEach(k => delete CATNAME[k]); CATS.forEach(c => CATNAME[c.id] = c.nome);
 }
 const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','auditoria','cadastro'];
-const CAD_ABAS = [['usuarios','Usuários'],['matriz','Matriz'],['unidades','Unidades'],['categorias','Categorias'],['fornecedores','Fornecedores']];
+const CAD_ABAS = [['usuarios','Usuários'],['matriz','Matriz'],['unidades','Unidades'],['categorias','Categorias'],['fornecedores','Fornecedores'],['backup','Backup']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
   coordenador: {nome:'Coordenador', desc:'Acessa só as telas marcadas no cadastro dele (qualquer tela do sistema), cada uma com “Ver” ou “Ver e alterar”, nas unidades marcadas. Pode gerenciar usuários, mas não cria nem altera Administrador, não muda o próprio acesso e não dá a ninguém mais acesso do que tem.'},
@@ -701,7 +701,7 @@ function route(){
   return r;
 }
 // aba dentro de Cadastro: #cadastro/usuarios, #cadastro/unidades, #cadastro/fornecedores
-const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
+const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (k !== 'backup' && POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
 function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; const vis = cadAbasVisiveis(); return vis.some(x => x[0] === a) ? a : (vis[0] || ['usuarios'])[0]; }
 function podeVer(area){
   if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.categorias || t.matriz || t.usuarios); return !!t[area]; }
@@ -743,7 +743,7 @@ function render(){
   resolveNames();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending) render(); }, 0));
-window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() === 'auditoria') audCarregar(); if (route() === 'bi') biCarregarConsumo(); render(); heartbeat(); });
+window.addEventListener('hashchange', () => { window.scrollTo(0,0); if (route() === 'auditoria') audCarregar(); if (route() === 'cadastro' && S.bk && cadAba() === 'backup') bkCarregar(); if (route() === 'bi') biCarregarConsumo(); render(); heartbeat(); });
 
 function fillDatalists(){
   $('#dl-itens').innerHTML = allItems().map(i => `<option value="${esc(i.nome + ' — ' + CATNAME[i.cat])}"></option>`).join('');
@@ -1985,6 +1985,15 @@ document.addEventListener('click', e => {
     case 'pedCancelar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Escreva o motivo do cancelamento (pelo menos 5 letras).'; return; }
       pedEtapa('cancelar_pedido', id, {p_motivo:m}, 'Pedido cancelado.'); return; }
     case 'pedFornecedor': pedConfirmarFornecedor(id); return;
+    case 'bkToggle': if (e.target.closest('button,a,input,textarea')) return; S.bkOpen = S.bkOpen === id ? null : id; break;
+    case 'bkAtualizar': bkCarregar(); return;
+    case 'bkRestForm': S.bkRest = id || null; S.bkOpen = null; break;
+    case 'bkSolicitar': bkRpc('solicitar_backup', {p_motivo:($('#bk-novo')?.value || '').trim()}, 'Backup solicitado. Ele começa em até uns 10 minutos.'); return;
+    case 'bkCancelar': bkRpc('cancelar_tarefa_backup', {p_id:Number(id)}, 'Tarefa cancelada.'); return;
+    case 'bkRestaurar': { const conf = ($('#bk-conf')?.value || '').trim(), mot = ($('#bk-motivo')?.value || '').trim(), m = $('#bk-msg');
+      if (conf.toUpperCase() !== 'RESTAURAR') { if (m) m.textContent = 'Digite RESTAURAR para confirmar.'; return; }
+      if (mot.length < 10) { if (m) m.textContent = 'Informe o motivo (pelo menos 10 letras).'; return; }
+      bkRpc('solicitar_restauracao', {p_backup:Number(id), p_motivo:mot, p_confirmacao:conf}, 'Restauração solicitada. Ela começa em até uns 10 minutos.'); return; }
     case 'pedPdf': pedBaixarPdf(id, b.dataset.forn); return;
     case 'pedNota': pedParaNota(id); return;
     case 'pedVerNota': S.nfOpen = b.dataset.nota; S.nfSoExcluidas = false; location.hash = 'notas'; return;
@@ -2300,10 +2309,86 @@ function vUsuarios(){
 function vCadastro(){
   const a = cadAba();
   const abas = cadAbasVisiveis().map(([k, nm]) => `<a class="chip" href="#cadastro/${k}" aria-pressed="${a === k}"${a === k ? ' aria-current="page"' : ''}>${esc(nm)}</a>`).join('');
-  const corpo = a === 'matriz' ? vMatriz() : a === 'unidades' ? unidadesAdminHtml() : a === 'categorias' ? vCategorias() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
+  if (a === 'backup' && !S.bk) bkCarregar();
+  const corpo = a === 'backup' ? vBackup() : a === 'matriz' ? vMatriz() : a === 'unidades' ? unidadesAdminHtml() : a === 'categorias' ? vCategorias() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
   return `<div class="stack"><div><div class="eyebrow">Cadastro</div><h2>${esc(CAD_ABAS.find(x => x[0] === a)[1])}</h2></div>
     <nav class="chips cad-abas" aria-label="Cadastros">${abas}</nav>${corpo}</div>`;
 }
+// ---------- BACKUP ----------
+// Pedidos ficam na tabela backup_tarefas; a rotina do GitHub (a cada 5 min) executa e atualiza a situação.
+const BK_ST = {solicitado:['Aguardando','warn'], executando:['Em execução','neu'], concluido:['Concluído','ok'], erro:['Erro','crit'], cancelado:['Cancelado','neu']};
+const fmtDH = iso => iso ? `${fmtD(dataLocal(iso))} ${fmtH(iso)}` : '—';
+const fmtTam = b => b == null ? '' : b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+async function bkCarregar(){
+  S.bk ??= {rows:[], carregado:false};
+  try { const r = await sb.from('backup_tarefas').select('*').order('id', {ascending:false}).limit(300);
+    S.bk.semTabela = !!r.error; S.bk.rows = r.data || []; }
+  catch(e) { S.bk.semTabela = true; }
+  S.bk.carregado = true; S.bk.em = new Date();
+  if (route() === 'cadastro' && cadAba() === 'backup') renderFundo();
+}
+function bkTarefaNome(t){
+  if (t.tipo === 'restaurar') return `<b>Restauração</b> <span class="muted">do backup nº ${esc(t.backup_id)}</span>`;
+  const o = {manual:'Ponto de restauração (pela tela)', agendado:'Diário das 18h', github:'Ponto de restauração (pelo GitHub)', seguranca:'Segurança, antes de restaurar'}[t.origem] || t.origem;
+  return `<b>Backup</b> <span class="muted">· ${esc(o)}</span>`;
+}
+function vBackup(){
+  const bk = S.bk || {rows:[], carregado:false};
+  if (!bk.carregado) return '<div class="panel empty">Carregando…</div>';
+  if (bk.semTabela) return `<div class="panel empty">A tela de Backup ainda não está ativada no banco. Rode o arquivo 36-backup-tarefas.sql no Supabase.</div>`;
+  const rows = bk.rows, agora = Date.now();
+  const pend = rows.filter(t => t.status === 'solicitado'), exec = rows.filter(t => t.status === 'executando');
+  const parado = pend.some(t => agora - new Date(t.solicitado_em) > 20 * 60000);
+  const ultimo = rows.find(t => t.tipo === 'backup' && t.status === 'concluido');
+  const disponivel = t => t.tipo === 'backup' && t.status === 'concluido' && !t.removido && t.release_tag && (!t.guardado_ate || new Date(t.guardado_ate) > agora);
+  const restAndamento = rows.some(t => t.tipo === 'restaurar' && ['solicitado','executando'].includes(t.status));
+  const linha = t => {
+    const id = String(t.id), aberta = S.bkOpen === id, [stNome, stCls] = BK_ST[t.status] || [t.status, 'neu'];
+    const arq = t.tipo !== 'backup' || t.status !== 'concluido' ? '<span class="muted">—</span>'
+      : t.removido || (t.guardado_ate && new Date(t.guardado_ate) < agora) ? `<span class="muted">${fmtTam(t.tamanho)} · removido (prazo vencido)</span>`
+      : `${fmtTam(t.tamanho)} <span class="muted">· ${t.guardado_ate ? 'guardado até ' + fmtD(dataLocal(t.guardado_ate)) : 'sem prazo'}</span>`;
+    const acoes = [];
+    if (disponivel(t) && !restAndamento) acoes.push(`<button class="ghost sm" data-act="bkRestForm" data-id="${id}" style="color:var(--crit)">Restaurar</button>`);
+    if (t.status === 'solicitado') acoes.push(`<button class="ghost sm" data-act="bkCancelar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Cancelar</button>`);
+    const form = S.bkRest === id ? `<tr class="detail"><td colspan="8"><div class="stack" style="gap:10px">
+        <div class="motivo-exc"><div><b>Atenção:</b> os dados do sistema (itens, estoque, notas fiscais, preços, solicitações, cadastros e usuários) voltarão a ser os do backup nº ${esc(id)}, de ${esc(fmtDH(t.concluido_em))}. Tudo o que foi feito depois disso será desfeito. Antes, o sistema faz um backup de segurança do estado atual, para poder voltar atrás. Os logins, a Auditoria e este histórico não mudam.</div></div>
+        <div class="form"><label class="f w2">Motivo da restauração (obrigatório)<textarea id="bk-motivo" rows="2" maxlength="300"></textarea></label>
+        <label class="f">Para confirmar, digite RESTAURAR<input id="bk-conf" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></div>
+        <div id="bk-msg" class="delta-neg" role="alert"></div>
+        <div class="row"><button class="danger sm" data-act="bkRestaurar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Restaurar este backup</button><button class="sm" data-act="bkRestForm" data-id="">Voltar</button></div></div></td></tr>` : '';
+    const det = aberta ? `<tr class="detail"><td colspan="8"><div class="stack" style="gap:6px">
+        ${t.motivo ? `<div><b>Motivo:</b> ${esc(t.motivo)}</div>` : ''}
+        ${t.mensagem ? `<div class="${t.status === 'erro' ? 'delta-neg' : 'muted'}">${esc(t.mensagem)}</div>` : ''}
+        ${t.seguranca_id ? `<div class="muted">Backup de segurança feito antes: nº ${esc(t.seguranca_id)}</div>` : ''}
+        ${t.arquivo ? `<div class="muted">Arquivo: ${esc(t.arquivo)} (criptografado, em GitHub › Releases)</div>` : ''}
+        ${/^https:\/\/github\.com\//.test(t.run_url || '') ? `<div><a href="${esc(t.run_url)}" target="_blank" rel="noopener noreferrer">Ver a execução no GitHub</a></div>` : ''}
+        ${!t.motivo && !t.mensagem && !t.arquivo && !t.run_url ? '<div class="muted">Sem detalhes.</div>' : ''}</div></td></tr>` : '';
+    return `<tr class="click${aberta || S.bkRest === id ? ' aberta' : ''}" data-act="bkToggle" data-id="${id}" aria-expanded="${aberta}"><td class="num"><b>${id}</b></td><td>${bkTarefaNome(t)}</td>
+      <td>${esc(fmtDH(t.solicitado_em))}<div class="muted" style="font-size:12px">${esc(nameOf(t.solicitado_por) || (t.origem === 'agendado' ? 'Automático' : t.origem === 'github' ? 'GitHub' : '—'))}</div></td>
+      <td>${esc(fmtDH(t.iniciado_em))}</td><td>${esc(fmtDH(t.concluido_em))}</td>
+      <td><span class="pill ${stCls}">${esc(stNome)}</span></td><td>${arq}</td><td style="white-space:nowrap">${acoes.join('')}</td></tr>${form}${det}`;
+  };
+  return `<section class="panel stack" style="gap:10px"><h3>Fazer backup agora</h3>
+      <p class="muted" style="margin:0">O backup diário roda sozinho às 18h e fica guardado por 30 dias. O backup pedido aqui é um <b>ponto de restauração</b>, guardado sem prazo. Os pedidos começam em até uns 10 minutos.</p>
+      <div class="row" style="align-items:flex-end"><label class="f" style="flex:1;min-width:220px">Motivo (opcional)<input id="bk-novo" maxlength="300" placeholder="Ex.: antes de importar os itens novos" autocomplete="off"></label>
+      <button class="primary" data-act="bkSolicitar" ${S.busy || pend.some(t => t.tipo === 'backup') ? 'disabled' : ''}>Solicitar backup</button></div>
+      ${ultimo ? `<div class="muted" style="font-size:12.5px">Último backup concluído: nº ${esc(ultimo.id)} em ${esc(fmtDH(ultimo.concluido_em))}.</div>` : ''}
+    </section>
+    ${parado ? `<div class="panel motivo-exc"><div><b>Há pedido esperando há mais de 20 minutos.</b> Confira no GitHub (aba Actions › Backup do banco) se a rotina está ativa e se os segredos SUPABASE_DB_URL e BACKUP_SENHA estão cadastrados.</div></div>` : ''}
+    <section class="stack" style="gap:10px"><div class="row spread"><h3>Tarefas <span class="muted" style="font-weight:400">(${rows.length})</span></h3>
+      <span class="row" style="gap:8px"><span class="muted" style="font-size:12.5px">${pend.length + exec.length ? 'Atualiza sozinho a cada 20 s · ' : ''}atualizado às ${esc(fmtH(bk.em))}</span><button class="ghost sm" data-act="bkAtualizar">Atualizar</button></span></div>
+      ${rows.length ? `<div class="tablewrap"><table class="bk-tab"><thead><tr><th>Nº</th><th>Tarefa</th><th>Solicitado</th><th>Início</th><th>Fim</th><th>Situação</th><th>Arquivo</th><th></th></tr></thead><tbody>${rows.map(linha).join('')}</tbody></table></div>`
+        : '<div class="panel empty">Nenhuma tarefa ainda. O primeiro backup diário aparece aqui depois das 18h, ou peça um agora.</div>'}
+    </section>`;
+}
+async function bkRpc(fn, args, ok){
+  if (S.busy) return; S.busy = true; render();
+  try { const {error} = await sb.rpc(fn, args); if (error) throw error; toast(ok); S.bkRest = null; sujo = false; await bkCarregar(); }
+  catch(e) { const m = $('#bk-msg'); if (m && fn === 'solicitar_restauracao') m.textContent = e.message || String(e); else dbErr(e); }
+  S.busy = false; render();
+}
+setInterval(() => { if (document.hidden || !S.ready || !S.bk || route() !== 'cadastro' || cadAba() !== 'backup') return;
+  if (S.bk.rows.some(t => ['solicitado','executando'].includes(t.status))) bkCarregar(); }, 20000);
 // ---------- CATEGORIAS ----------
 function vCategorias(){
   const pc = pode('categorias');
@@ -2929,7 +3014,7 @@ async function audCarregar(){
   } catch(e) { dbErr(e); }
   a.loading = false; render();
 }
-const AREAS_EV = {matriz:'Matriz', itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais', pedidos:'Solicitação de Material', lotes:'Validade dos lotes', usuarios:'Usuários', unidades:'Unidades'};
+const AREAS_EV = {backup:'Backup', matriz:'Matriz', itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais', pedidos:'Solicitação de Material', lotes:'Validade dos lotes', usuarios:'Usuários', unidades:'Unidades'};
 function audFiltrados(){
   const a = audDraft(); const q = norm(a.q);
   return a.rows.filter(r => (!a.tipo || r.modo === a.tipo) && (!a.cat || r.categoria === a.cat) && (!a.usr || r.autor === a.usr) &&
@@ -3071,7 +3156,7 @@ async function trocarUnidade(id){
   S.unidade = id; salvarUnidade(id);
   S.gen = (S.gen || 0) + 1;   // descarta carregamentos da unidade anterior
   document.querySelectorAll('#tabs a').forEach(a => a.hidden = true);   // menu só aparece depois de saber o acesso de quem entrou
-  Object.assign(S, {ready:false, cats:{}, notas:[], notasExcluidas:[], ped:null, pedOpen:null, pedAcao:null, atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
+  Object.assign(S, {ready:false, bk:null, bkOpen:null, bkRest:null, cats:{}, notas:[], notasExcluidas:[], ped:null, pedOpen:null, pedAcao:null, atual:[], cm:{}, upd:null, nf:null, nfOpen:null, nfConfirm:null, aud:null, bi:null,
     itemEdit:null, itemConfirm:null, histOpen:null, precoOpen:null, busy:false});
   $('#view').innerHTML = '<div class="panel empty">Carregando a unidade…</div>';
   pintarSeletores();
