@@ -2362,8 +2362,9 @@ function telMascara(v){
 }
 const telValido = v => { const d = soDigitos(v); return !d || (d[0] === '0' ? /^0[358]00\d{7}$/.test(d) : (d.length === 10 || d.length === 11) && !/^0/.test(d)); };
 const fmtTel = v => { const d = soDigitos(v); return d.length === 10 || d.length === 11 ? telMascara(d) : (v || ''); };
-document.addEventListener('input', e => { const t = e.target; if (!t.matches || !t.matches('[data-tel]')) return;
-  const m = telMascara(t.value); if (m === t.value) return;
+const cepMascara = v => { const d = soDigitos(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
+document.addEventListener('input', e => { const t = e.target; if (!t.matches || !t.matches('[data-tel],[data-cep]')) return;
+  const m = t.hasAttribute('data-cep') ? cepMascara(t.value) : telMascara(t.value); if (m === t.value) return;
   const ate = soDigitos(t.value.slice(0, t.selectionStart ?? t.value.length)).length;   // mantém o cursor depois do mesmo dígito
   let pos = 0, n = 0; while (pos < m.length && n < ate) { if (/\d/.test(m[pos])) n++; pos++; }
   t.value = m; if (document.activeElement === t) t.setSelectionRange(pos, pos); });
@@ -2520,7 +2521,7 @@ function vMatriz(){
   if (ed && pm) {
     const campo = ([k, nm, w]) => k === 'uf'
       ? `<label class="f"><span>${nm}</span><select id="mz-uf"><option value="">—</option>${UFS.map(u => `<option ${val('uf') === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>`
-      : `<label class="f ${w}"><span>${nm}${k === 'razao_social' ? ' *' : ''}</span><input id="mz-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cnpj' || k === 'cep' ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="${k === 'observacao' ? 500 : 200}"></label>`;
+      : `<label class="f ${w}"><span>${nm}${k === 'razao_social' ? ' *' : ''}</span><input id="mz-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cnpj' ? 'inputmode="numeric"' : k === 'cep' ? 'data-cep inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'observacao' ? 500 : 200}"></label>`;
     return `<section class="panel stack" style="gap:12px"><h3>${m ? 'Editar Matriz' : 'Cadastrar Matriz'}</h3>
       <div class="form">${MZ_CAMPOS.map(campo).join('')}</div>
       <div id="mz-msg" class="delta-neg" role="alert"></div>
@@ -2638,7 +2639,7 @@ function unEnderecoForm(u){
   return `<div class="un-end-form"><div class="eyebrow" style="margin:10px 0 6px">Endereço de entrega e contato <span class="muted" style="text-transform:none;letter-spacing:0">· sai no PDF do pedido ao fornecedor</span></div>
     <div class="form">${UN_END.map(([k, nm, w]) => k === 'uf'
       ? `<label class="f"><span>${nm}</span><select id="un-end-uf"><option value="">—</option>${UFS.map(x => `<option ${val('uf') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`
-      : `<label class="f ${w}"><span>${nm}</span><input id="un-end-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cep' ? 'inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'logradouro' ? 150 : 120}"></label>`).join('')}</div>
+      : `<label class="f ${w}"><span>${nm}</span><input id="un-end-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cep' ? 'data-cep inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'logradouro' ? 150 : 120}"></label>`).join('')}</div>
     <p class="muted" style="font-size:12px;margin:6px 0 0">Sem endereço aqui, o PDF usa o endereço e o telefone da Matriz.</p></div>`;
 }
 async function unSalvar(id, nome, ativa, cnpj, end){
