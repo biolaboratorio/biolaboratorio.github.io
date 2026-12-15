@@ -1,0 +1,109 @@
+# Backup do banco do Supabase (Biolaboratório - Controle Laboratorial)
+#
+# • Todo dia às 18h (horário de Brasília = 21h UTC). O GitHub pode atrasar o início em alguns minutos.
+# • Também roda na hora pelo botão "Run workflow" (aba Actions › Backup do banco).
+#   Rodado à mão, ele vira um PONTO DE RESTAURAÇÃO: fica guardado sem prazo em Releases (rascunho,
+#   que só quem administra o repositório vê). Os backups diários ficam 30 dias em Actions › Artifacts.
+#
+# Segurança: este repositório é público, então o backup NUNCA é gravado aberto. Os arquivos saem
+# criptografados (AES-256) com a senha do segredo BACKUP_SENHA. Sem ela, o arquivo não abre.
+#
+# Segredos necessários (Settings › Secrets and variables › Actions › New repository secret):
+#   SUPABASE_DB_URL  → Supabase › Connect › "Session pooler" (URI com a senha do banco)
+#   BACKUP_SENHA     → uma senha longa só para os backups (guarde num lugar seguro)
+#
+# Conteúdo: roles.sql (papéis), schema.sql (estrutura, funções, regras de acesso) e data.sql (dados,
+# inclusive os usuários do login). Os arquivos anexados às notas (Storage) não entram.
+#
+# Para restaurar (num banco vazio):
+#   gpg -d backup-AAAA-MM-DD_HHMM.tar.gz.gpg | tar -xzf -
+#   psql --single-transaction -v ON_ERROR_STOP=1 -f roles.sql -f schema.sql \
+#        -c 'SET session_replication_role = replica' -f data.sql --dbname "<URI do banco>"
+name: Backup do banco
+on:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: 'Motivo do ponto de restauração (opcional)'
+        required: false
+        default: 'Ponto de restauração manual'
+permissions:
+  contents: write
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+    steps:
+      - name: Conferir os segredos
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_SENHA" ]; then
+            echo "::error::Cadastre os segredos SUPABASE_DB_URL e BACKUP_SENHA em Settings › Secrets and variables › Actions."
+            exit 1
+          fi
+          if [ ${#BACKUP_SENHA} -lt 16 ]; then echo "::error::BACKUP_SENHA precisa ter pelo menos 16 caracteres."; exit 1; fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Gerar o backup
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p /tmp/bk && cd /tmp/bk
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          for f in roles.sql schema.sql data.sql; do [ -s "$f" ] || { echo "::error::$f saiu vazio."; exit 1; }; done
+          grep -q 'CREATE TABLE "public"."itens"\|CREATE TABLE IF NOT EXISTS "public"."itens"' schema.sql || { echo "::error::A estrutura não tem a tabela de itens; confira o SUPABASE_DB_URL."; exit 1; }
+          echo "Tamanhos:"; ls -lh roles.sql schema.sql data.sql
+
+      - name: Criptografar
+        id: cripto
+        run: |
+          set -euo pipefail
+          umask 077
+          cd /tmp/bk
+          STAMP=$(TZ=America/Sao_Paulo date +%Y-%m-%d_%H%M)
+          NOME="backup-$STAMP.tar.gz.gpg"
+          tar -czf - roles.sql schema.sql data.sql \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-file <(printf '%s' "$BACKUP_SENHA") \
+                  --symmetric --cipher-algo AES256 -o "$NOME"
+          rm -f roles.sql schema.sql data.sql
+          # confere se abre com a senha
+          gpg --batch --pinentry-mode loopback --passphrase-file <(printf '%s' "$BACKUP_SENHA") -d "$NOME" | tar -tzf -
+          sha256sum "$NOME" | tee "$NOME.sha256"
+          echo "nome=$NOME" >> "$GITHUB_OUTPUT"
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar (backup diário, 30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cripto.outputs.nome }}
+          path: |
+            /tmp/bk/${{ steps.cripto.outputs.nome }}
+            /tmp/bk/${{ steps.cripto.outputs.nome }}.sha256
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 90 || 30 }}
+          if-no-files-found: error
+
+      - name: Ponto de restauração (sem prazo, em Releases como rascunho)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOTIVO: ${{ inputs.motivo }}
+        run: |
+          set -euo pipefail
+          cd /tmp/bk
+          gh release create "restauracao-${{ steps.cripto.outputs.stamp }}" \
+            "${{ steps.cripto.outputs.nome }}" "${{ steps.cripto.outputs.nome }}.sha256" \
+            --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Ponto de restauração ${{ steps.cripto.outputs.stamp }}" \
+            --notes "${MOTIVO:-Ponto de restauração manual}. Backup criptografado (AES-256) com a senha BACKUP_SENHA. Como restaurar: veja o início de .github/workflows/backup-banco.yml."
