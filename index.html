@@ -193,6 +193,11 @@ tr.inativo td{color:var(--muted)}
 .cad-abas .chip{text-decoration:none}
 .un-usuarios{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px}.un-u{align-items:flex-start}
 .un-usr{display:inline-flex;align-items:center;gap:6px}.un-usr .ic{width:16px;height:16px}
+.ped-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.ped-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;text-align:left;color:var(--ink)}
+.ped-tile b{font-size:26px;font-variant-numeric:tabular-nums;line-height:1}.ped-tile:hover{border-color:var(--accent)}
+.ver-todas{color:var(--accent);font-weight:600;font-size:13.5px;text-decoration:none}.ver-todas:hover{text-decoration:underline}
+@media (max-width:860px){.ped-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ped-tile{padding:10px 12px}.ped-tile b{font-size:22px}.ped-tile .pill{white-space:normal;text-align:left}}
 .mz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 20px}.mz-item{display:grid;gap:2px;font-size:14px}.mz-item .muted{font-size:12px}
 .ic-acoes{display:inline-flex;gap:4px;align-items:center}
 .ic-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--accent);cursor:pointer}
@@ -778,6 +783,7 @@ function vPainel(){
       <div class="kpi crit"><span class="eyebrow">Zerados</span><b>${zer}</b><small>saldo igual a zero</small></div>
       <div class="kpi warn"><span class="eyebrow">Repor</span><b>${rep}</b><small>no mínimo ou &lt; 1 semana de uso</small></div>
     </div>
+    ${pedidosPainelHtml()}
     ${validadesHtml()}
     <section class="panel"><div class="row spread" style="margin-bottom:4px"><h3>Por categoria</h3>
         <div class="legend"><span><i style="background:var(--ok)"></i>OK</span><span><i style="background:var(--warn)"></i>Repor</span><span><i style="background:var(--crit)"></i>Zerado</span></div></div>${catRows}</section>
@@ -804,6 +810,31 @@ async function loteConfirmar(k){
   S.busy = false; render();
 }
 function diasAte(iso){ const [a,m,d] = iso.split('-').map(Number); const [ha,hm,hd] = today().split('-').map(Number); return Math.round((Date.UTC(a,m-1,d) - Date.UTC(ha,hm-1,hd)) / 864e5); }
+// Painel: andamento das Solicitações de Material
+function pedidosPainelHtml(){
+  if (!Array.isArray(S.pedidos) || !podeVer('pedidos')) return '';
+  const P = S.pedidos, cont = f => P.filter(f).length;
+  const etapas = [
+    ['solicitado', 'Aguardando autorização', cont(p => p.status === 'solicitado'), 'warn'],
+    ['autorizado', 'Autorizados, falta pedir', cont(p => p.status === 'autorizado'), 'ok'],
+    ['pedido_fornecedor', 'Pedidos ao fornecedor sem NF', cont(p => p.status === 'pedido_fornecedor' && !p.nota_id), 'ok'],
+    ['concluidos', 'Concluídos (NF lançada)', cont(p => p.status === 'pedido_fornecedor' && p.nota_id), 'neu'],
+  ];
+  const abertos = P.filter(p => p.status === 'solicitado' || p.status === 'autorizado' || (p.status === 'pedido_fornecedor' && !p.nota_id)).slice(0, 6);
+  const nAbertos = cont(p => p.status === 'solicitado' || p.status === 'autorizado' || (p.status === 'pedido_fornecedor' && !p.nota_id));
+  const tiles = etapas.map(([k, nm, n, cls]) => `<button class="ped-tile" data-act="pedPainel" data-cat="${k === 'concluidos' ? 'pedido_fornecedor' : k}">
+      <span class="pill ${cls}">${esc(nm)}</span><b>${n}</b></button>`).join('');
+  const linhas = abertos.map(p => { const [nm, cls] = PED_ST[p.status] || [p.status, 'neu']; const it = p.itens || [];
+    return `<tr class="click" data-act="pedAbrir" data-id="${esc(String(p.id))}"><td class="num"><b>${p.id}</b></td><td>${fmtD(dataLocal(p.solicitado_em))}</td><td>${esc(nameOf(p.solicitado_por) || '—')}</td>
+      <td>${it.length} · <span class="muted">${it.slice(0, 2).map(l => esc(l.nome)).join(', ')}${it.length > 2 ? ` e mais ${it.length - 2}` : ''}</span></td><td><span class="pill ${cls}">${esc(nm)}</span></td></tr>`; }).join('');
+  return `<section class="stack" style="gap:10px">
+    <div class="row spread"><h3>Solicitações de Material <span class="muted" style="font-weight:400">(${nAbertos} em andamento)</span></h3><a class="ver-todas" href="#pedidos">Ver todas →</a></div>
+    <div class="ped-tiles">${tiles}</div>
+    ${abertos.length ? `<div class="tablewrap"><table><thead><tr><th>Nº</th><th>Solicitado em</th><th>Solicitante</th><th>Itens</th><th>Status</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      ${nAbertos > abertos.length ? `<p class="muted" style="margin:0;font-size:12px">Mostrando as ${abertos.length} mais recentes de ${nAbertos} em andamento.</p>` : ''}`
+      : '<div class="panel empty">Nenhuma solicitação em andamento.</div>'}
+  </section>`;
+}
 function validadesHtml(){
   if (!Array.isArray(S.validades)) return '';
   const podeResolver = pode('itens') || pode('lancar');
@@ -1773,6 +1804,8 @@ document.addEventListener('click', e => {
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
     case 'nfConfirm': S.nfConfirm = id || null; S.nfMotivo = ''; break;
     case 'valFiltro': S.valFiltro = b.dataset.cat; break;
+    case 'pedPainel': S.pedFiltro = b.dataset.cat; S.pedOpen = null; location.hash = 'pedidos'; return;
+    case 'pedAbrir': S.pedOpen = id; S.pedFiltro = 'todos'; location.hash = 'pedidos'; return;
     case 'loteResolver': S.loteResolver = id || null; break;
     case 'loteConfirmar': loteConfirmar(id); return;
     case 'nfSoExcluidas': S.nfSoExcluidas = !S.nfSoExcluidas; S.nfOpen = null; S.nfConfirm = null; break;
