@@ -191,6 +191,8 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+.un-usuarios{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px}.un-u{align-items:flex-start}
+.un-usr{display:inline-flex;align-items:center;gap:6px}.un-usr .ic{width:16px;height:16px}
 .mz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 20px}.mz-item{display:grid;gap:2px;font-size:14px}.mz-item .muted{font-size:12px}
 .ic-acoes{display:inline-flex;gap:4px;align-items:center}
 .ic-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--accent);cursor:pointer}
@@ -1807,6 +1809,8 @@ document.addEventListener('click', e => {
     case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
+    case 'unUsr': S.unUsr = id && S.unUsr !== id ? id : null; break;
+    case 'unUsrSalvar': unUsrSalvar(id); return;
     case 'mzEdit': S.mzEdit = !!id; break;
     case 'mzSalvar': mzSalvar(id); return;
     case 'mzVincular': { const m = (S.matrizes || [])[0]; if (!m) return; const lig = b.getAttribute('aria-checked') === 'true';
@@ -2321,6 +2325,39 @@ async function mzRpc(fn, args, ok){
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
+// usuários com acesso a uma unidade (e liberar/retirar por aqui)
+function unUsuariosHtml(u){
+  const pu = pode('usuarios'), souAdmin = perfilAtual() === 'admin';
+  const minha = souAdmin || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === u.id);
+  const lista = (S.usuarios || []).filter(x => x.ativo !== false || unidadesDe(x._id).includes(u.id)).sort((a,b) => (a.nome || a.usuario).localeCompare(b.nome || b.usuario));
+  const linha = x => {
+    if (x.perfil === 'admin') return `<label class="chk un-u"><input type="checkbox" checked disabled> <span><b>${esc(x.nome || x.usuario)}</b> <span class="muted">Administrador · acessa todas</span></span></label>`;
+    const tem = unidadesDe(x._id).includes(u.id), mexe = pu && minha && x._id !== S.uid;
+    return `<label class="chk un-u"><input type="checkbox" data-un-usr="${esc(x._id)}" ${tem ? 'checked' : ''} ${mexe ? '' : 'disabled'}> <span><b>${esc(x.nome || x.usuario)}</b> <span class="muted">${esc(perfilNome(x.perfil))}${x.ativo === false ? ' · desativado' : ''}</span></span></label>`;
+  };
+  return `<tr class="detail"><td colspan="5"><div class="stack" style="gap:10px">
+    <div class="eyebrow">Usuários com acesso a ${esc(u.nome)}</div>
+    <div class="un-usuarios">${lista.map(linha).join('') || '<span class="muted">Nenhum usuário cadastrado.</span>'}</div>
+    ${pu && minha ? `<div id="un-usr-msg" class="delta-neg" role="alert"></div><div class="row"><button class="primary sm" data-act="unUsrSalvar" data-id="${esc(u.id)}" ${S.busy ? 'disabled' : ''}>Salvar acessos</button><button class="sm" data-act="unUsr" data-id="">Fechar</button>
+      <span class="muted" style="font-size:12.5px">Marque quem pode acessar esta unidade. O Administrador acessa todas; você não altera o seu próprio acesso.</span></div>`
+      : `<div class="row"><button class="sm" data-act="unUsr" data-id="">Fechar</button></div>`}
+  </div></td></tr>`;
+}
+async function unUsrSalvar(unId){
+  if (!pode('usuarios') || S.busy) return;
+  const mud = [...document.querySelectorAll('input[data-un-usr]:not(:disabled)')].map(c => ({id:c.dataset.unUsr, quer:c.checked, tem:unidadesDe(c.dataset.unUsr).includes(unId)})).filter(x => x.quer !== x.tem);
+  if (!mud.length) { const m = $('#un-usr-msg'); if (m) m.textContent = 'Nenhuma alteração para salvar.'; return; }
+  S.busy = true; render(); let ok = 0;
+  try {
+    for (const x of mud) {
+      const atuais = unidadesDe(x.id);
+      await definirUnidades(x.id, x.quer ? [...new Set([...atuais, unId])] : atuais.filter(id => id !== unId));
+      ok++;
+    }
+    toast(`Acessos atualizados: ${mud.filter(x => x.quer).length} liberado(s), ${mud.filter(x => !x.quer).length} retirado(s).`); S.unUsr = null;
+  } catch(e) { dbErr(e); if (ok) toast(`${ok} alteração(ões) salva(s) antes do erro.`); }
+  await carregarUnidades(); S.busy = false; render();
+}
 function unidadesAdminHtml(){
   const pu = pode('unidades'), adm = perfilAtual() === 'admin';
   const minha = id => adm || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
@@ -2329,9 +2366,10 @@ function unidadesAdminHtml(){
     <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>Matriz</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
     ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr><td colspan="5"><div class="row"><input id="un-nome-edit" value="${esc(u.nome)}" style="flex:1;min-width:200px" aria-label="Nome da unidade">
         <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
-      : `<tr><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td><td class="n">${cont(u.id)}</td>
+      : `<tr class="${S.unUsr === u.id ? 'aberta' : ''}"><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td>
+        <td class="n"><button class="ghost sm un-usr" data-act="unUsr" data-id="${esc(u.id)}" aria-expanded="${S.unUsr === u.id}" title="Ver${pode('usuarios') ? ' e alterar' : ''} quem tem acesso">${IC_USR.on}<b>${cont(u.id)}</b></button></td>
         <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
-        <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>`).join('')}
+        <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>${S.unUsr === u.id ? unUsuariosHtml(u) : ''}`).join('')}
     </tbody></table></div>
     ${pu ? `<div class="panel row"><label class="f" style="flex:1;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
       <button class="primary" data-act="unCriar" ${S.busy ? 'disabled' : ''}>Criar unidade</button>
