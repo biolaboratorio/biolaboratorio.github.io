@@ -312,6 +312,7 @@ tr.inativo td{color:var(--muted)}
 .ped-pdfs{gap:6px;flex-wrap:wrap}
 .ped-forn{flex:1 1 100%;min-width:0}
 .ped-forn .muted{white-space:normal}
+.cep-st{display:block;font-size:11.5px;margin-top:3px;white-space:normal}
 .un-end{font-size:12px;margin-top:2px;white-space:normal;max-width:420px}
 .unidade-sel span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600}
 .unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
@@ -2362,12 +2363,40 @@ function telMascara(v){
 }
 const telValido = v => { const d = soDigitos(v); return !d || (d[0] === '0' ? /^0[358]00\d{7}$/.test(d) : (d.length === 10 || d.length === 11) && !/^0/.test(d)); };
 const fmtTel = v => { const d = soDigitos(v); return d.length === 10 || d.length === 11 ? telMascara(d) : (v || ''); };
+// consulta do CEP (ViaCEP; se falhar, BrasilAPI) e preenche o endereço do mesmo formulário
+let cepBusca = null;
+async function cepConsultar(inp){
+  const cep = soDigitos(inp.value); if (cep.length !== 8 || inp.dataset.cepFeito === cep) return;
+  const pre = inp.id.replace(/cep$/, '');   // 'mz-' ou 'un-end-'
+  let st = inp.parentElement.querySelector('.cep-st');
+  if (!st) { st = document.createElement('small'); st.className = 'cep-st muted'; st.setAttribute('aria-live', 'polite'); inp.insertAdjacentElement('afterend', st); }
+  st.textContent = 'Buscando o endereço…'; st.classList.remove('delta-neg');
+  cepBusca?.abort(); const ctl = cepBusca = new AbortController(); const tempo = setTimeout(() => ctl.abort(), 7000);
+  const pegar = async url => { const r = await fetch(url, {signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer'}); if (!r.ok) throw new Error(r.status); return r.json(); };
+  let end = null;
+  try {
+    try { const j = await pegar(`https://viacep.com.br/ws/${cep}/json/`); if (!j.erro) end = {logradouro:j.logradouro, bairro:j.bairro, cidade:j.localidade, uf:j.uf}; else end = false; }
+    catch(e) { if (ctl.signal.aborted && cepBusca !== ctl) return;
+      const j = await pegar(`https://brasilapi.com.br/api/cep/v1/${cep}`); end = {logradouro:j.street, bairro:j.neighborhood, cidade:j.city, uf:j.state}; }
+  } catch(e) { if (cepBusca !== ctl) return; end = end === false || e.message === '404' ? false : null; }
+  finally { clearTimeout(tempo); }
+  if (cepBusca !== ctl || soDigitos(inp.value) !== cep) return;   // o CEP mudou enquanto buscava
+  if (!end) { st.textContent = end === false ? 'CEP não encontrado. Preencha o endereço à mão.' : 'Não foi possível consultar o CEP agora. Preencha o endereço à mão.'; st.classList.add('delta-neg'); return; }
+  const txt = v => String(v ?? '').trim().slice(0, 150);
+  for (const k of ['logradouro','bairro','cidade']) { const el = document.getElementById(pre + k); if (el) el.value = txt(end[k]); }
+  const uf = document.getElementById(pre + 'uf'); const u = txt(end.uf).toUpperCase(); if (uf && UFS.includes(u)) uf.value = u;
+  inp.dataset.cepFeito = cep;
+  st.textContent = end.logradouro ? 'Endereço preenchido pelo CEP. Confira e informe o número.' : 'Cidade preenchida (CEP geral da cidade). Informe a rua e o número.';
+  sujo = true;
+  const prox = document.getElementById(pre + (end.logradouro ? 'numero' : 'logradouro')); prox?.focus();
+}
 const cepMascara = v => { const d = soDigitos(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
 document.addEventListener('input', e => { const t = e.target; if (!t.matches || !t.matches('[data-tel],[data-cep]')) return;
   const m = t.hasAttribute('data-cep') ? cepMascara(t.value) : telMascara(t.value); if (m === t.value) return;
   const ate = soDigitos(t.value.slice(0, t.selectionStart ?? t.value.length)).length;   // mantém o cursor depois do mesmo dígito
   let pos = 0, n = 0; while (pos < m.length && n < ate) { if (/\d/.test(m[pos])) n++; pos++; }
   t.value = m; if (document.activeElement === t) t.setSelectionRange(pos, pos); });
+document.addEventListener('input', e => { if (e.target.matches?.('[data-cep]')) cepConsultar(e.target); });
 function fmtCnpj(v){ const d = soDigitos(v); return d.length === 14 ? `${d.slice(0,2)}.${d.slice(2,5)}.${d.slice(5,8)}/${d.slice(8,12)}-${d.slice(12)}` : (v || ''); }
 function cnpjValido(v){
   const d = soDigitos(v); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
