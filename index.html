@@ -191,6 +191,7 @@ tr.inativo td{color:var(--muted)}
 .sw-linha{}
 @media (max-width:860px){.sw-linha{flex-basis:100%}}
 .cad-abas .chip{text-decoration:none}
+.mz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 20px}.mz-item{display:grid;gap:2px;font-size:14px}.mz-item .muted{font-size:12px}
 .ic-acoes{display:inline-flex;gap:4px;align-items:center}
 .ic-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--accent);cursor:pointer}
 .ic-btn .ic{width:18px;height:18px}
@@ -553,23 +554,23 @@ function definirCategorias(lista){
   Object.keys(CATNAME).forEach(k => delete CATNAME[k]); CATS.forEach(c => CATNAME[c.id] = c.nome);
 }
 const ROUTES = ['painel','atualizar','pedidos','notas','precos','bi','itens','auditoria','cadastro'];
-const CAD_ABAS = [['usuarios','Usuários'],['unidades','Unidades'],['categorias','Categorias'],['fornecedores','Fornecedores']];
+const CAD_ABAS = [['usuarios','Usuários'],['matriz','Matriz'],['unidades','Unidades'],['categorias','Categorias'],['fornecedores','Fornecedores']];
 const PERFIS = {
   admin:    {nome:'Administrador', desc:'Acesso total, em todas as unidades: lança a contagem de estoque, cadastra notas fiscais e anexos, mantém o cadastro de itens, vê o BI e a Auditoria, gerencia o Cadastro (usuários, unidades e fornecedores) e pode desconectar quem está online.'},
   coordenador: {nome:'Coordenador', desc:'Acessa só as telas marcadas no cadastro dele (qualquer tela do sistema), cada uma com “Ver” ou “Ver e alterar”, nas unidades marcadas. Pode gerenciar usuários, mas não cria nem altera Administrador, não muda o próprio acesso e não dá a ninguém mais acesso do que tem.'},
   analista: {nome:'Analista',      desc:'Acessa só as telas marcadas no cadastro dele, cada uma com “Ver” ou “Ver e alterar”, e só nas unidades marcadas. Pode receber as funções da Solicitação de Material. Não acessa Usuários, Unidades, BI nem Auditoria.'},
 };
 const PERMS = {
-  admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, categorias:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
+  admin:    {lancar:1, pedir:1, fornecedores:1, unidades:1, categorias:1, matriz:1, notas:1, excluirNota:1, itens:1, usuarios:1, auditoria:1, bi:1, online:1, todasUnidades:1},
   analista: {},
   coordenador: {},
 };
 // Analista: cada ação depende de a tela estar marcada com "alterar"
-const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores', unidades:'unidades', categorias:'categorias', usuarios:'usuarios'};
+const ACAO_TELA = {lancar:'atualizar', pedir:'pedidos', notas:'notas', excluirNota:'notas', itens:'itens', fornecedores:'fornecedores', unidades:'unidades', categorias:'categorias', matriz:'matriz', usuarios:'usuarios'};
 const POR_TELA = ['analista','coordenador'];   // perfis com acesso definido tela a tela
 const TELAS_ANALISTA = [['painel','Painel', false], ['atualizar','Atualização de Estoque', true], ['itens','Itens', true], ['pedidos','Solicitação de Material', true], ['notas','Notas Fiscais', true], ['precos','Preços', false], ['fornecedores','Cadastro › Fornecedores', true]];
 const TELAS_COORD = [['painel','Painel'], ['atualizar','Atualização de Estoque'], ['itens','Itens'], ['pedidos','Solicitação de Material'], ['notas','Notas Fiscais'], ['precos','Preços'],
-  ['bi','BI'], ['auditoria','Auditoria'], ['fornecedores','Cadastro › Fornecedores'], ['unidades','Cadastro › Unidades'], ['categorias','Cadastro › Categorias'], ['usuarios','Cadastro › Usuários']].map(([k, nm]) => [k, nm, true]);
+  ['bi','BI'], ['auditoria','Auditoria'], ['fornecedores','Cadastro › Fornecedores'], ['matriz','Cadastro › Matriz'], ['unidades','Cadastro › Unidades'], ['categorias','Cadastro › Categorias'], ['usuarios','Cadastro › Usuários']].map(([k, nm]) => [k, nm, true]);
 const listaTelas = perfil => perfil === 'coordenador' ? TELAS_COORD : TELAS_ANALISTA;
 const telasAnalista = () => (meuCadastro()?.telas) || {};
 // Linhas da tabela "O que pode fazer" na aba Usuários ('ver' vale para todos; 'verFin' para Administrador e Consulta)
@@ -585,6 +586,7 @@ const ACOES = [
   ['auditoria', 'Ver a Auditoria e o histórico de acessos'],
   ['online', 'Ver quem está online e desconectar usuários'],
   ['fornecedores', 'Cadastrar, editar e desativar fornecedores'],
+  ['matriz', 'Cadastrar e editar a Matriz (dados da empresa) e ligar unidades a ela'],
   ['unidades', 'Criar, renomear e desativar unidades'],
   ['categorias', 'Criar, renomear, ordenar e excluir categorias'],
   ['usuarios', 'Cadastrar usuários e definir perfis, telas e unidades'],
@@ -684,7 +686,7 @@ function route(){
 const cadAbasVisiveis = () => CAD_ABAS.filter(([k]) => perfilAtual() === 'admin' || (POR_TELA.includes(perfilAtual()) && !!telasAnalista()[k]));
 function cadAba(){ const h = location.hash.slice(1).split('/'); const a = h[0] === 'cadastro' ? h[1] : 'usuarios'; const vis = cadAbasVisiveis(); return vis.some(x => x[0] === a) ? a : (vis[0] || ['usuarios'])[0]; }
 function podeVer(area){
-  if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.categorias || t.usuarios); return !!t[area]; }
+  if (POR_TELA.includes(perfilAtual())) { const t = telasAnalista(); if (area === 'financeiro') return !!(t.notas || t.precos || t.bi); if (area === 'cadastro') return !!(t.fornecedores || t.unidades || t.categorias || t.matriz || t.usuarios); return !!t[area]; }
   if (area === 'auditoria' || area === 'usuarios' || area === 'cadastro' || area === 'bi') return perfilAtual() === 'admin';
   return true;
 }
@@ -1805,6 +1807,10 @@ document.addEventListener('click', e => {
     case 'tema': aplicarTema(b.dataset.tema); return;
     case 'descConfirm': S.descConfirm = id || null; break;
     case 'desconectar': desconectar(id); return;
+    case 'mzEdit': S.mzEdit = !!id; break;
+    case 'mzSalvar': mzSalvar(id); return;
+    case 'mzVincular': { const m = (S.matrizes || [])[0]; if (!m) return; const lig = b.getAttribute('aria-checked') === 'true';
+      mzRpc('vincular_unidade_matriz', {p_unidade:id, p_matriz: lig ? null : m.id}, lig ? 'Unidade desligada da Matriz.' : 'Unidade ligada à Matriz.'); return; }
     case 'catEdit': S.catEdit = id || null; S.catConfirm = null; render(); if (id === '__nova') $('#ct-nome')?.focus(); return;
     case 'catSalvar': catSalvar(id); return;
     case 'catConfirm': S.catConfirm = id || null; break;
@@ -1999,7 +2005,7 @@ function vUsuarios(){
   const admin = pode('usuarios');
   const p = perfilAtual();
   const matrix = `<div class="tablewrap"><table class="matrix"><thead><tr><th>O que pode fazer</th>${Object.values(PERFIS).map(x => `<th class="c" style="text-align:center">${esc(x.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && k !== 'categorias' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
+    ${ACOES.map(([k, l]) => `<tr><td>${esc(l)}</td>${Object.keys(PERFIS).map(pk => `<td class="c">${pk === 'coordenador' ? (k !== 'todasUnidades' ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>') : pk === 'analista' ? (k !== 'unidades' && k !== 'usuarios' && k !== 'categorias' && k !== 'matriz' && (k === 'ver' || k === 'verFin' || ACAO_TELA[k]) ? '<span class="muted" style="font-size:12px">se marcado</span>' : '<span class="no" aria-label="Não">—</span>')
       : k === 'ver' || k === 'verFin' || PERMS[pk][k] ? '<span class="yes" aria-label="Sim">✓</span>' : '<span class="no" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
@@ -2062,7 +2068,7 @@ function vUsuarios(){
 function vCadastro(){
   const a = cadAba();
   const abas = cadAbasVisiveis().map(([k, nm]) => `<a class="chip" href="#cadastro/${k}" aria-pressed="${a === k}"${a === k ? ' aria-current="page"' : ''}>${esc(nm)}</a>`).join('');
-  const corpo = a === 'unidades' ? unidadesAdminHtml() : a === 'categorias' ? vCategorias() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
+  const corpo = a === 'matriz' ? vMatriz() : a === 'unidades' ? unidadesAdminHtml() : a === 'categorias' ? vCategorias() : a === 'fornecedores' ? vFornecedores() : vUsuarios();
   return `<div class="stack"><div><div class="eyebrow">Cadastro</div><h2>${esc(CAD_ABAS.find(x => x[0] === a)[1])}</h2></div>
     <nav class="chips cad-abas" aria-label="Cadastros">${abas}</nav>${corpo}</div>`;
 }
@@ -2250,15 +2256,80 @@ async function definirUnidades(uid, ids){
   const {error} = await sb.rpc('admin_definir_unidades', {p_id:uid, p_unidades:ids});
   if (error) throw error;
 }
+// ---------- MATRIZ ----------
+const MZ_CAMPOS = [
+  ['razao_social','Razão social','w2'], ['nome_fantasia','Nome fantasia','w2'], ['cnpj','CNPJ',''], ['inscricao_estadual','Inscrição estadual',''],
+  ['inscricao_municipal','Inscrição municipal',''], ['cnes','CNES',''], ['cep','CEP',''], ['logradouro','Endereço (rua, avenida)','w2'], ['numero','Número',''],
+  ['complemento','Complemento',''], ['bairro','Bairro',''], ['cidade','Cidade',''], ['uf','UF',''], ['telefone','Telefone',''], ['email','E-mail','w2'],
+  ['site','Site',''], ['responsavel_tecnico','Responsável técnico','w2'], ['registro_conselho','Registro no conselho (ex.: CRBM, CRF)',''], ['observacao','Observação','w3']];
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+const fmtCep = v => { const d = soDigitos(v); return d.length === 8 ? d.slice(0,5) + '-' + d.slice(5) : (v || ''); };
+const nomeMatriz = id => { const m = (S.matrizes || []).find(x => String(x.id) === String(id)); return m ? (m.nome_fantasia || m.razao_social) : ''; };
+function vMatriz(){
+  if (!Array.isArray(S.matrizes)) return `<div class="panel empty">O cadastro da Matriz ainda não está ativado no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 29-cadastro-matriz.sql no Supabase.' : 'Avise o Administrador.'}</div>`;
+  const pm = pode('matriz'), m = S.matrizes[0] || null, ed = S.mzEdit || (!m && pm);
+  const val = (k) => k === 'cnpj' ? fmtCnpj(m?.cnpj || '') : k === 'cep' ? fmtCep(m?.cep || '') : (m?.[k] || '');
+  if (ed && pm) {
+    const campo = ([k, nm, w]) => k === 'uf'
+      ? `<label class="f"><span>${nm}</span><select id="mz-uf"><option value="">—</option>${UFS.map(u => `<option ${val('uf') === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>`
+      : `<label class="f ${w}"><span>${nm}${k === 'razao_social' ? ' *' : ''}</span><input id="mz-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : ''} ${k === 'cnpj' || k === 'cep' ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="${k === 'observacao' ? 500 : 200}"></label>`;
+    return `<section class="panel stack" style="gap:12px"><h3>${m ? 'Editar Matriz' : 'Cadastrar Matriz'}</h3>
+      <div class="form">${MZ_CAMPOS.map(campo).join('')}</div>
+      <div id="mz-msg" class="delta-neg" role="alert"></div>
+      <div class="row"><button class="primary" data-act="mzSalvar" data-id="${m ? esc(m.id) : ''}" ${S.busy ? 'disabled' : ''}>${m ? 'Salvar' : 'Cadastrar Matriz'}</button>${m ? '<button data-act="mzEdit" data-id="">Cancelar</button>' : ''}</div>
+      ${m ? '' : '<p class="muted" style="margin:0;font-size:12.5px">Ao cadastrar a Matriz, todas as unidades já existentes ficam ligadas a ela. As unidades criadas depois também.</p>'}</section>`;
+  }
+  if (!m) return `<div class="panel empty">Nenhuma Matriz cadastrada.</div>`;
+  const linha = (rot, v) => v ? `<div class="mz-item"><span class="muted">${rot}</span><b>${esc(v)}</b></div>` : '';
+  const endereco = [m.logradouro && `${m.logradouro}${m.numero ? ', ' + m.numero : ''}${m.complemento ? ' – ' + m.complemento : ''}`, m.bairro, [m.cidade, m.uf].filter(Boolean).join('/'), m.cep && 'CEP ' + fmtCep(m.cep)].filter(Boolean).join(' · ');
+  const minha = id => perfilAtual() === 'admin' || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
+  const uns = S.todasUnidades.map(u => { const lig = String(u.matriz_id) === String(m.id);
+    return `<tr><td><b>${esc(u.nome)}</b>${u.ativa ? '' : ' <span class="pill warn">Desativada</span>'}</td><td>${lig ? '<span class="pill ok">Ligada à Matriz</span>' : u.matriz_id ? `<span class="pill neu">${esc(nomeMatriz(u.matriz_id))}</span>` : '<span class="pill warn">Sem Matriz</span>'}</td>
+      <td>${pm && minha(u.id) ? `<button type="button" class="switch" role="switch" aria-checked="${lig}" data-act="mzVincular" data-id="${esc(u.id)}" aria-label="Ligar ${esc(u.nome)} à Matriz" ${S.busy ? 'disabled' : ''}><span class="knob"></span></button>` : ''}</td></tr>`; }).join('');
+  return `<div class="stack">
+    <section class="panel stack" style="gap:12px">
+      <div class="row spread"><div><div class="eyebrow">Matriz</div><h3 style="font-size:20px">${esc(m.nome_fantasia || m.razao_social)}</h3>${m.nome_fantasia ? `<div class="muted">${esc(m.razao_social)}</div>` : ''}</div>
+        ${pm ? '<button class="primary" data-act="mzEdit" data-id="1">Editar dados</button>' : ''}</div>
+      <div class="mz-grid">
+        ${linha('CNPJ', fmtCnpj(m.cnpj))}${linha('Inscrição estadual', m.inscricao_estadual)}${linha('Inscrição municipal', m.inscricao_municipal)}${linha('CNES', m.cnes)}
+        ${linha('Endereço', endereco)}${linha('Telefone', m.telefone)}${linha('E-mail', m.email)}${linha('Site', m.site)}
+        ${linha('Responsável técnico', [m.responsavel_tecnico, m.registro_conselho].filter(Boolean).join(' · '))}${linha('Observação', m.observacao)}
+      </div>
+      <p class="muted" style="margin:0;font-size:12px">Atualizada em ${fmtD(dataLocal(m.atualizado_em))} ${fmtH(m.atualizado_em)}.</p>
+    </section>
+    <section class="stack" style="gap:10px"><h3>Unidades da Matriz <span class="muted" style="font-weight:400">(${S.todasUnidades.filter(u => String(u.matriz_id) === String(m.id)).length} de ${S.todasUnidades.length})</span></h3>
+      <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>Situação</th><th>${pm ? 'Ligada' : ''}</th></tr></thead><tbody>${uns}</tbody></table></div></section>
+  </div>`;
+}
+async function mzSalvar(id){
+  if (!pode('matriz') || S.busy) return;
+  const d = {}; MZ_CAMPOS.forEach(([k]) => d[k] = ($('#mz-' + k)?.value || '').trim());
+  const msg = $('#mz-msg'), erro = t => { if (msg) msg.textContent = t; };
+  if (!d.razao_social) return erro('Informe a razão social.');
+  if (d.cnpj && !cnpjValido(d.cnpj)) return erro('CNPJ inválido. Confira os 14 números.');
+  if (d.cep && soDigitos(d.cep).length !== 8) return erro('O CEP precisa ter 8 números.');
+  if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return erro('Confira o e-mail.');
+  d.cnpj = soDigitos(d.cnpj); d.cep = soDigitos(d.cep);
+  await mzRpc('salvar_matriz', {p_id: id ? Number(id) : null, p_dados: d}, id ? 'Dados da Matriz atualizados.' : 'Matriz cadastrada e ligada às unidades.');
+}
+async function mzRpc(fn, args, ok){
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc(fn, args);
+    if (error) throw (/salvar_matriz|vincular_unidade_matriz|schema cache|function/i.test(error.message || '') ? new Error('Para o cadastro da Matriz, rode o arquivo 29-cadastro-matriz.sql no Supabase.') : error);
+    toast(ok); S.mzEdit = false; await carregarUnidades();
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
 function unidadesAdminHtml(){
   const pu = pode('unidades'), adm = perfilAtual() === 'admin';
   const minha = id => adm || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
   const cont = id => S.vinculos.filter(v => v.unidade_id === id).length;
   return `<section class="stack" style="gap:10px"><h3>Unidades <span class="muted" style="font-weight:400">(${S.todasUnidades.length})</span></h3>
-    <div class="tablewrap"><table><thead><tr><th>Unidade</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr><td colspan="4"><div class="row"><input id="un-nome-edit" value="${esc(u.nome)}" style="flex:1;min-width:200px" aria-label="Nome da unidade">
+    <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>Matriz</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr><td colspan="5"><div class="row"><input id="un-nome-edit" value="${esc(u.nome)}" style="flex:1;min-width:200px" aria-label="Nome da unidade">
         <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
-      : `<tr><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td class="n">${cont(u.id)}</td>
+      : `<tr><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td><td class="n">${cont(u.id)}</td>
         <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
         <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>`).join('')}
     </tbody></table></div>
@@ -2514,7 +2585,7 @@ async function audCarregar(){
   } catch(e) { dbErr(e); }
   a.loading = false; render();
 }
-const AREAS_EV = {itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais', pedidos:'Solicitação de Material', lotes:'Validade dos lotes', usuarios:'Usuários', unidades:'Unidades'};
+const AREAS_EV = {matriz:'Matriz', itens:'Itens', categorias:'Categorias', fornecedores:'Fornecedores', notas:'Notas fiscais', pedidos:'Solicitação de Material', lotes:'Validade dos lotes', usuarios:'Usuários', unidades:'Unidades'};
 function audFiltrados(){
   const a = audDraft(); const q = norm(a.q);
   return a.rows.filter(r => (!a.tipo || r.modo === a.tipo) && (!a.cat || r.categoria === a.cat) && (!a.usr || r.autor === a.usr) &&
@@ -2639,6 +2710,8 @@ async function carregarUnidades(){
   if (un.error) throw un.error;
   S.todasUnidades = un.data || [];
   S.vinculos = uu.data || [];
+  // Matriz (precisa do arquivo 29 no banco)
+  try { const mz = await sb.from('matrizes').select('*').order('id'); S.matrizes = mz.error ? null : (mz.data || []); } catch(e) { S.matrizes = null; }
   const admin = perfilAtual() === 'admin';
   S.unidades = S.todasUnidades.filter(u => u.ativa && (admin || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === u.id)));
   if (!S.unidades.some(u => u.id === S.unidade)) S.unidade = (S.unidades.find(u => u.id === lerUnidadeSalva()) || S.unidades[0] || {}).id || null;
@@ -2710,7 +2783,7 @@ async function carregar(){
   });
   buildConsumo();
   if (pode('online') || podeVer('auditoria')) await carregarPresenca();
-  if (perfilAtual() === 'admin' || podeVer('usuarios') || podeVer('unidades')) { try { await carregarUnidades(); pintarSeletores(); } catch(e) {} }
+  if (perfilAtual() === 'admin' || podeVer('usuarios') || podeVer('unidades') || podeVer('matriz')) { try { await carregarUnidades(); pintarSeletores(); } catch(e) {} }
   S.ready = true;
   setSync('Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}));
 }
