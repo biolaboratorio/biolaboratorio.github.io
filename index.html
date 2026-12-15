@@ -1858,9 +1858,13 @@ document.addEventListener('click', e => {
     case 'fornAtivo': fornAtivo(id, b.getAttribute('aria-checked') !== 'true'); return;
     case 'fornSoInativos': S.fornSoInativos = !S.fornSoInativos; S.fornEdit = null; break;
     case 'unEdit': S.unEdit = id || null; break;
-    case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.'); unSalvar(id, nome, null); return; }
+    case 'unSalvar': { const nome = ($('#un-nome-edit')?.value || '').trim(); if (!nome) return toast('Informe o nome da unidade.');
+      const cnpj = ($('#un-cnpj-edit')?.value || '').trim(); if (cnpj && !cnpjValido(cnpj)) return toast('CNPJ inválido. Confira os 14 números.');
+      unSalvar(id, nome, null, cnpj); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
-    case 'unCriar': { const nome = ($('#un-nova')?.value || '').trim(); if (!nome) return toast('Informe o nome da nova unidade.'); unSalvar(null, nome, true); return; }
+    case 'unCriar': { const nome = ($('#un-nova')?.value || '').trim(); if (!nome) return toast('Informe o nome da nova unidade.');
+      const cnpj = ($('#un-nova-cnpj')?.value || '').trim(); if (cnpj && !cnpjValido(cnpj)) return toast('CNPJ inválido. Confira os 14 números.');
+      unSalvar(null, nome, true, cnpj || undefined); return; }
     case 'maisAbrir': S.maisAberto = !S.maisAberto; renderBottomNav(); return;
     case 'maisFechar': S.maisAberto = false; renderBottomNav(); return;
     case 'onlineToggle': S.onlineOpen = !S.onlineOpen; renderMe(); renderOnlinePop(); return;
@@ -2321,7 +2325,7 @@ function vMatriz(){
   const endereco = [m.logradouro && `${m.logradouro}${m.numero ? ', ' + m.numero : ''}${m.complemento ? ' – ' + m.complemento : ''}`, m.bairro, [m.cidade, m.uf].filter(Boolean).join('/'), m.cep && 'CEP ' + fmtCep(m.cep)].filter(Boolean).join(' · ');
   const minha = id => perfilAtual() === 'admin' || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
   const uns = S.todasUnidades.map(u => { const lig = String(u.matriz_id) === String(m.id);
-    return `<tr><td><b>${esc(u.nome)}</b>${u.ativa ? '' : ' <span class="pill warn">Desativada</span>'}</td><td>${lig ? '<span class="pill ok">Ligada à Matriz</span>' : u.matriz_id ? `<span class="pill neu">${esc(nomeMatriz(u.matriz_id))}</span>` : '<span class="pill warn">Sem Matriz</span>'}</td>
+    return `<tr><td><b>${esc(u.nome)}</b>${u.ativa ? '' : ' <span class="pill warn">Desativada</span>'}${u.cnpj ? `<div class="muted" style="font-size:12px">CNPJ ${esc(fmtCnpj(u.cnpj))}</div>` : ''}</td><td>${lig ? '<span class="pill ok">Ligada à Matriz</span>' : u.matriz_id ? `<span class="pill neu">${esc(nomeMatriz(u.matriz_id))}</span>` : '<span class="pill warn">Sem Matriz</span>'}</td>
       <td>${pm && minha(u.id) ? `<button type="button" class="switch" role="switch" aria-checked="${lig}" data-act="mzVincular" data-id="${esc(u.id)}" aria-label="Ligar ${esc(u.nome)} à Matriz" ${S.busy ? 'disabled' : ''}><span class="knob"></span></button>` : ''}</td></tr>`; }).join('');
   return `<div class="stack">
     <section class="panel stack" style="gap:12px">
@@ -2391,27 +2395,40 @@ async function unUsrSalvar(unId){
   } catch(e) { dbErr(e); if (ok) toast(`${ok} alteração(ões) salva(s) antes do erro.`); }
   await carregarUnidades(); S.busy = false; render();
 }
+// a filial costuma ter a mesma raiz (8 primeiros números) do CNPJ da Matriz: só avisa
+function cnpjAviso(cnpj){
+  const m = (S.matrizes || [])[0], d = soDigitos(cnpj);
+  if (!m?.cnpj || d.length !== 14 || d.slice(0, 8) === m.cnpj.slice(0, 8)) return '';
+  return `<span class="muted" style="font-size:11.5px">Raiz diferente da Matriz (${esc(fmtCnpj(m.cnpj).slice(0, 10))}).</span>`;
+}
 function unidadesAdminHtml(){
   const pu = pode('unidades'), adm = perfilAtual() === 'admin';
   const minha = id => adm || S.vinculos.some(v => v.usuario_id === S.uid && v.unidade_id === id);
   const cont = id => S.vinculos.filter(v => v.unidade_id === id).length;
   return `<section class="stack" style="gap:10px"><h3>Unidades <span class="muted" style="font-weight:400">(${S.todasUnidades.length})</span></h3>
-    <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>Matriz</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr><td colspan="5"><div class="row"><input id="un-nome-edit" value="${esc(u.nome)}" style="flex:1;min-width:200px" aria-label="Nome da unidade">
+    <div class="tablewrap"><table><thead><tr><th>Unidade</th><th>CNPJ</th><th>Matriz</th><th class="n">Usuários com acesso</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${S.todasUnidades.map(u => S.unEdit === u.id ? `<tr class="aberta"><td colspan="6"><div class="row" style="align-items:flex-end"><label class="f" style="flex:2;min-width:200px">Nome da unidade<input id="un-nome-edit" value="${esc(u.nome)}"></label>
+        <label class="f" style="flex:1;min-width:190px">CNPJ da filial<input id="un-cnpj-edit" value="${esc(fmtCnpj(u.cnpj || ''))}" inputmode="numeric" placeholder="00.000.000/0000-00">${cnpjAviso(u.cnpj)}</label>
         <button class="primary sm" data-act="unSalvar" data-id="${esc(u.id)}">Salvar</button><button class="sm" data-act="unEdit" data-id="">Cancelar</button></div></td></tr>`
-      : `<tr class="${S.unUsr === u.id ? 'aberta' : ''}"><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td>
+      : `<tr class="${S.unUsr === u.id ? 'aberta' : ''}"><td><b>${esc(u.nome)}</b>${u.id === S.unidade ? ' <span class="muted">(aberta agora)</span>' : ''}</td><td class="num nowrap-d">${u.cnpj ? esc(fmtCnpj(u.cnpj)) : '<span class="muted">—</span>'}</td><td>${esc(nomeMatriz(u.matriz_id) || '—')}</td>
         <td class="n"><button class="ghost sm un-usr" data-act="unUsr" data-id="${esc(u.id)}" aria-expanded="${S.unUsr === u.id}" title="Ver${pode('usuarios') ? ' e alterar' : ''} quem tem acesso">${IC_USR.on}<b>${cont(u.id)}</b></button></td>
         <td>${u.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill warn">Desativada</span>'}</td>
-        <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Renomear</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>${S.unUsr === u.id ? unUsuariosHtml(u) : ''}`).join('')}
+        <td style="white-space:nowrap">${pu && minha(u.id) ? `<button class="ghost sm" data-act="unEdit" data-id="${esc(u.id)}">Editar</button>${u.id === S.unidade ? '' : `<button class="ghost sm" data-act="unAtiva" data-id="${esc(u.id)}">${u.ativa ? 'Desativar' : 'Reativar'}</button>`}` : ''}</td></tr>${S.unUsr === u.id ? unUsuariosHtml(u) : ''}`).join('')}
     </tbody></table></div>
-    ${pu ? `<div class="panel row"><label class="f" style="flex:1;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
+    ${pu ? `<div class="panel row" style="align-items:flex-end"><label class="f" style="flex:2;min-width:220px">Nova unidade<input id="un-nova" placeholder="Ex.: Hospital Ferreira Machado" autocomplete="off"></label>
+      <label class="f" style="flex:1;min-width:190px">CNPJ da filial (opcional)<input id="un-nova-cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
       <button class="primary" data-act="unCriar" ${S.busy ? 'disabled' : ''}>Criar unidade</button>
       <span class="muted" style="font-size:12.5px;flex-basis:100%">A unidade nova começa vazia, com as 5 categorias. Depois, cadastre os itens na aba Itens com a unidade selecionada no menu.</span></div>` : ''}
   </section>`;
 }
-async function unSalvar(id, nome, ativa){
+async function unSalvar(id, nome, ativa, cnpj){
   S.busy = true;
-  try { const {error} = await sb.rpc('admin_salvar_unidade', {p_id:id, p_nome:nome, p_ativa:ativa}); if (error) throw error;
+  try { const {data, error} = await sb.rpc('admin_salvar_unidade', {p_id:id, p_nome:nome, p_ativa:ativa}); if (error) throw error;
+    // CNPJ da filial (arquivo 30)
+    if (cnpj !== undefined && soDigitos(cnpj) !== soDigitos((S.todasUnidades.find(u => u.id === id) || {}).cnpj || '')) {
+      const {error:e2} = await sb.rpc('salvar_cnpj_unidade', {p_unidade: id || data, p_cnpj: soDigitos(cnpj)});
+      if (e2) throw (/salvar_cnpj_unidade|schema cache|function/i.test(e2.message || '') ? new Error('Para informar o CNPJ das unidades, rode o arquivo 30-cnpj-filiais.sql no Supabase.') : e2);
+    }
     await carregarUnidades(); pintarSeletores(); toast(id ? 'Unidade atualizada.' : `Unidade ${nome} criada.`); S.unEdit = null; }
   catch(e) { dbErr(e); }
   S.busy = false; render();
