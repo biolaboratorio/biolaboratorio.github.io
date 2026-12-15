@@ -303,6 +303,15 @@ tr.inativo td{color:var(--muted)}
 .unidades-check{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:flex;flex-wrap:wrap;gap:8px 18px}
 .unidades-check legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.forn-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:6px;max-height:300px;overflow:auto;padding:2px}
+.forn-op{align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.forn-op>span{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.forn-op:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.forn-op input{margin-top:3px;flex:none}
+.forn-op .pill{align-self:flex-start}
+.ped-pdfs{gap:6px;flex-wrap:wrap}
+.ped-forn{flex:1 1 100%;min-width:0}
+.ped-forn .muted{white-space:normal}
 .unidade-sel span{text-transform:uppercase;letter-spacing:.07em;font-size:10.5px;font-weight:600}
 .unidade-sel select{width:100%;font-weight:600;color:var(--ink);background:var(--sunk);border-color:var(--line)}
 #unidade-login .unidade-sel{padding:0}
@@ -1032,11 +1041,186 @@ async function pedEtapa(fn, id, args, ok){
 function pedParaNota(id){
   const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p || !pode('notas')) return;
   const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return (it?.nome || l.nome) + ' — ' + (CATNAME[l.categoria] || ''); };
-  S.nf = {editId:null, pedidoId:String(p.id), numero:'', data:today(), fornecedor:p.fornecedor || '', obs:`Pedido nº ${p.id}`, total:'', entrada:true,
+  S.nf = {editId:null, pedidoId:String(p.id), numero:'', data:today(), fornecedor:(p.fornecedores || []).length === 1 ? p.fornecedores[0].nome : (p.fornecedores || []).length > 1 ? '' : p.fornecedor || '', obs:`Pedido nº ${p.id}`, total:'', entrada:true,
     linhas:(p.itens || []).map(l => ({ref:ref(l), qtd:String(l.qtd).replace('.', ','), vu:'', lote:'', val:''}))};
   S.nfSoExcluidas = false; location.hash = 'notas';
   setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
+// ---------- PDF do pedido ao fornecedor (Ordem de Compra / Solicitação de Cotação) ----------
+// Gerador de PDF próprio (sem bibliotecas externas): A4, fontes Helvetica, logo em JPEG.
+const PDF_WIN = {'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+function pdfTxt(s){
+  let o = '';
+  for (const ch of String(s ?? '').normalize('NFC')) {
+    const c = ch.codePointAt(0);
+    const b = c < 128 || (c >= 160 && c < 256) ? c : PDF_WIN[ch] || (/\s/.test(ch) ? 32 : 63);
+    o += b === 40 || b === 41 || b === 92 ? '\\' + String.fromCharCode(b) : b < 32 ? ' ' : String.fromCharCode(b);
+  }
+  return o;
+}
+let pdfCtx = null;
+function pdfLarg(s, tam, negrito){   // largura do texto (Arial tem as mesmas medidas da Helvetica)
+  pdfCtx ??= document.createElement('canvas').getContext('2d');
+  pdfCtx.font = `${negrito ? 'bold ' : ''}100px Helvetica, Arial, "Liberation Sans", sans-serif`;
+  return pdfCtx.measureText(String(s ?? '')).width * tam / 100;
+}
+function pdfQuebra(s, larg, tam, negrito){
+  const linhas = [];
+  for (const par of String(s ?? '').split('\n')) {
+    let atual = '';
+    for (const w of par.split(/\s+/).filter(Boolean)) {
+      const t = atual ? atual + ' ' + w : w;
+      if (pdfLarg(t, tam, negrito) <= larg || !atual) atual = t; else { linhas.push(atual); atual = w; }
+    }
+    linhas.push(atual);
+  }
+  return linhas;
+}
+let pdfLogoCache;
+async function pdfLogo(){
+  if (pdfLogoCache !== undefined) return pdfLogoCache;
+  try {
+    const img = new Image(); img.src = 'logo.png'; await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 240;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 240, 240); g.drawImage(img, 0, 0, 240, 240);
+    pdfLogoCache = {w:240, h:240, dados:atob(c.toDataURL('image/jpeg', 0.92).split(',')[1])};
+  } catch(e) { pdfLogoCache = null; }
+  return pdfLogoCache;
+}
+function pdfMontar(paginas, logo){   // paginas: [string de comandos]; devolve Blob
+  const objs = [];   // índice 0 = objeto 1
+  const add = s => (objs.push(s), objs.length);
+  const cat = add(''), pags = add(''), f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),
+        f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const im = logo ? add(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.dados.length} >>\nstream\n${logo.dados}\nendstream`) : 0;
+  const kids = paginas.map(cmd => {
+    const ct = add(`<< /Length ${cmd.length} >>\nstream\n${cmd}\nendstream`);
+    return add(`<< /Type /Page /Parent ${pags} 0 R /MediaBox [0 0 595.28 841.89] /Contents ${ct} 0 R /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im ? ` /XObject << /Im1 ${im} 0 R >>` : ''} >> >>`);
+  });
+  objs[cat - 1] = `<< /Type /Catalog /Pages ${pags} 0 R >>`;
+  objs[pags - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const pos = [];
+  objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return new Blob([bytes], {type:'application/pdf'});
+}
+const pdfDataHora = iso => iso ? `${fmtD(dataLocal(iso))} ${fmtH(iso)}` : '—';
+async function pdfPedido(p, forn){
+  const logo = await pdfLogo();
+  const W = 595.28, H = 841.89, M = 40, D = W - M;
+  const un = (S.todasUnidades || []).find(u => u.id === p.unidade_id) || unidadeAtual() || {};
+  const mz = (S.matrizes || []).find(m => String(m.id) === String(un.matriz_id)) || (S.matrizes || [])[0] || {};
+  const cot = (p.fornecedores || []).length > 1 || p.cotacao;
+  const titulo = cot ? 'Solicitação de Cotação' : 'Ordem de Compra';
+  const paginas = []; let c = '', y = 0;
+  const T = (x, yy, s, tam = 10, neg = false, al = 'e', cor = '0 0 0') => {
+    const w = al === 'e' ? 0 : pdfLarg(s, tam, neg); const xx = al === 'd' ? x - w : al === 'c' ? x - w / 2 : x;
+    c += `BT ${cor} rg /${neg ? 'F2' : 'F1'} ${tam} Tf ${xx.toFixed(2)} ${(H - yy).toFixed(2)} Td (${pdfTxt(s)}) Tj ET\n`;
+  };
+  const L = (x1, y1, x2, y2, e = 0.6, cor = '0.55 0.55 0.55') => { c += `${cor} RG ${e} w ${x1} ${(H - y1).toFixed(2)} m ${x2} ${(H - y2).toFixed(2)} l S\n`; };
+  const R = (x, yy, w, h, cor) => { c += `${cor} rg ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re f\n`; };
+  const rotVal = (x, yy, rot, val, tam = 10) => { T(x, yy, rot, tam, true); T(x + pdfLarg(rot + ' ', tam, true), yy, val || '—', tam); };
+  const cab = () => {
+    if (logo) c += `q 62 0 0 62 ${(D - 62).toFixed(2)} ${(H - 30 - 62).toFixed(2)} cm /Im1 Do Q\n`;
+    y = 48;
+    for (const l of pdfQuebra(mz.razao_social || mz.nome_fantasia || 'Matriz', D - M - 80, 14, true).slice(0, 2)) { T(M, y, l, 14, true); y += 17; }
+    if (mz.nome_fantasia && mz.razao_social && mz.nome_fantasia !== mz.razao_social) { T(M, y, mz.nome_fantasia, 9.5, false, 'e', '0.3 0.3 0.3'); y += 14; }
+    rotVal(M, y, 'Unidade:', un.nome || p.unidade_id); y += 14;
+    rotVal(M, y, 'CNPJ:', un.cnpj ? fmtCnpj(un.cnpj) : 'não informado'); y += 12;
+    y = Math.max(y, 100); L(M, y, D, y, 1, '0.2 0.2 0.2'); y += 18;
+  };
+  const novaPagina = () => { if (c) paginas.push(c); c = ''; cab(); };
+  novaPagina();
+  rotVal(M, y, 'Número do Pedido:', '#' + p.id); rotVal(220, y, 'Data:', pdfDataHora(p.solicitado_em)); rotVal(390, y, 'Autorização:', pdfDataHora(p.analisado_em)); y += 18;
+  rotVal(M, y, 'Fornecedor:', forn.nome); rotVal(390, y, 'CNPJ:', forn.cnpj ? fmtCnpj(forn.cnpj) : ''); y += 15;
+  rotVal(M, y, 'Contato:', forn.contato); rotVal(390, y, 'Telefone:', forn.telefone); y += 12;
+  L(M, y, D, y, 1, '0.2 0.2 0.2'); y += 34;
+  T(W / 2, y, titulo, 20, true, 'c'); y += 14;
+  if (cot) { T(W / 2, y + 4, 'Favor enviar a cotação dos itens abaixo, com preço unitário, prazo de entrega e condições de pagamento.', 9, false, 'c', '0.3 0.3 0.3'); y += 14; }
+  y += 12;
+  // tabela: Item | Descrição | Qtd | Und
+  const cx = {n:M + 6, d:M + 36, q:D - 70, u:D - 60}, descLarg = cx.q - cx.d - 50;
+  const cabTab = () => { R(M, y, D - M, 20, '0.9 0.9 0.9'); T(cx.n, y + 14, 'Item', 9.5, true); T(cx.d, y + 14, 'Descrição', 9.5, true); T(cx.q, y + 14, 'Qtd Pedida', 9.5, true, 'd'); T(cx.u, y + 14, 'Und', 9.5, true); y += 20; };
+  cabTab();
+  (p.itens || []).forEach((l, i) => {
+    const ls = pdfQuebra(l.nome, descLarg, 10), h = 8 + ls.length * 12;
+    if (y + h > H - 150) { L(M, y, D, y); novaPagina(); cabTab(); }
+    T(cx.n, y + 14, String(i + 1), 10); ls.forEach((t, k) => T(cx.d, y + 14 + k * 12, t, 10));
+    T(cx.q, y + 14, fmtN(l.qtd), 10, true, 'd'); T(cx.u, y + 14, l.unidade || '', 10);
+    y += h + 2; L(M, y, D, y, 0.4, '0.75 0.75 0.75');
+  });
+  y += 22;
+  const bloco = (rot, txt) => { if (!txt) return; const ls = pdfQuebra(txt, D - M - pdfLarg(rot + ' ', 10, true), 10);
+    if (y + ls.length * 13 > H - 130) novaPagina();
+    T(M, y, rot, 10, true); ls.forEach((t, k) => T(M + pdfLarg(rot + ' ', 10, true), y + k * 13, t, 10)); y += ls.length * 13 + 6; };
+  bloco('Observação:', p.obs_fornecedor);
+  const end = [mz.logradouro, mz.numero, mz.complemento, mz.bairro, [mz.cidade, mz.uf].filter(Boolean).join('/'), mz.cep ? 'CEP ' + fmtCep(mz.cep) : ''].filter(Boolean).join(', ');
+  bloco('Endereço para Entrega:', end ? `${un.nome || ''} — ${end}` : '');
+  bloco('Contato da unidade:', [mz.telefone, mz.email].filter(Boolean).join(' · '));
+  // assinaturas
+  const ya = H - 92;
+  L(M + 10, ya, M + 220, ya, 0.8, '0.2 0.2 0.2'); L(D - 220, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
+  T(M + 115, ya + 13, nameOf(p.pedido_por) || nameOf(S.uid) || '', 10, true, 'c'); T(M + 115, ya + 26, 'Comprador', 9, false, 'c', '0.3 0.3 0.3');
+  T(D - 115, ya + 13, nameOf(p.analisado_por) || '', 10, true, 'c'); T(D - 115, ya + 26, 'Autorizado', 9, false, 'c', '0.3 0.3 0.3');
+  paginas.push(c);
+  const gerado = new Date().toISOString();
+  const finais = paginas.map((cmd, i) => cmd + `BT 0.45 0.45 0.45 rg /F1 7.5 Tf ${M} 22 Td (${pdfTxt(`Gerado em ${pdfDataHora(gerado)} · Biolaboratório - Controle Laboratorial`)}) Tj ET\n`
+    + `BT 0.45 0.45 0.45 rg /F1 7.5 Tf ${(D - pdfLarg(`Página ${i + 1} de ${paginas.length}`, 7.5)).toFixed(2)} 22 Td (${pdfTxt(`Página ${i + 1} de ${paginas.length}`)}) Tj ET\n`);
+  return pdfMontar(finais, logo);
+}
+async function pedBaixarPdf(id, fornId){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p) return;
+  const f = (p.fornecedores || []).find(x => String(x.id) === String(fornId)); if (!f) return;
+  try {
+    const blob = await pdfPedido(p, f);
+    const nome = `${(p.fornecedores || []).length > 1 ? 'Cotacao' : 'Ordem-de-Compra'}-${p.id}-${f.nome}`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').slice(0, 90) + '.pdf';
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch(e) { toast('Não foi possível gerar o PDF: ' + (e.message || e)); }
+}
+async function pedConfirmarFornecedor(id){
+  if (S.busy) return;
+  const ids = [...document.querySelectorAll('[data-pedforn]:checked')].map(x => Number(x.value));
+  const msg = $('#ped-msg');
+  if (!ids.length) { if (msg) msg.textContent = 'Escolha pelo menos um fornecedor.'; return; }
+  const obs = ($('#ped-obs')?.value || '').trim();
+  S.busy = true; render();
+  try {
+    const {error} = await sb.rpc('pedido_ao_fornecedor_lista', {p_unidade:S.unidade, p_id:Number(id), p_fornecedores:ids, p_obs:obs});
+    if (error) throw (/pedido_ao_fornecedor_lista|schema cache|could not find the function/i.test(error.message || '') ? new Error('Rode o arquivo 31-pedido-fornecedores-pdf.sql no Supabase para gerar o pedido em PDF.') : error);
+    S.pedAcao = null; sujo = false;
+    await carregar();
+    toast(`Pedido nº ${id}: ${ids.length > 1 ? `cotação enviada a ${ids.length} fornecedores` : 'ordem de compra gerada'}. Baixando o PDF…`);
+    const p = (S.pedidos || []).find(x => String(x.id) === String(id));
+    for (const [i, f] of (p?.fornecedores || []).entries()) { if (i) await new Promise(r => setTimeout(r, 500)); await pedBaixarPdf(id, f.id); }
+  } catch(e) { dbErr(e); }
+  S.busy = false; render();
+}
+function pedFornForm(p){
+  const id = String(p.id);
+  const doItem = new Set((p.itens || []).map(l => S.cats[l.categoria]?.itens?.[l.itemId]?.fornecedor || S.inativos?.[l.categoria]?.[l.itemId]?.fornecedor).filter(Boolean).map(x => x.toLowerCase()));
+  const ativos = (S.forns || []).filter(f => f.ativo).map(f => ({...f, sug: doItem.has(f.nome.toLowerCase())}))
+    .sort((a, b) => (b.sug - a.sug) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const lista = ativos.length ? ativos.map(f => `<label class="chk forn-op"><input type="checkbox" data-pedforn value="${esc(f._id)}"> <span><b>${esc(f.nome)}</b>${f.sug ? ' <span class="pill ok">fornecedor do item</span>' : ''}
+      <span class="muted">${[f.cnpj ? 'CNPJ ' + fmtCnpj(f.cnpj) : 'sem CNPJ', f.contato, f.telefone].filter(Boolean).map(esc).join(' · ')}</span></span></label>`).join('')
+    : `<div class="muted">Nenhum fornecedor ativo no cadastro.${podeVer('fornecedores') ? ' Cadastre em Cadastro › Fornecedores.' : ' Peça ao Administrador para cadastrar.'}</div>`;
+  return `<div class="stack ped-forn" style="gap:10px">
+    <div><b>Para quem enviar?</b> <span class="muted">Marque um fornecedor para a Ordem de Compra, ou mais de um para pedir cotação. Sai um PDF para cada fornecedor, só com a descrição e a quantidade dos itens.</span></div>
+    <div class="forn-lista">${lista}</div>
+    <label class="f">Observação (sai no PDF)<input id="ped-obs" maxlength="500" placeholder="Ex.: prazo de entrega, nº do orçamento"></label>
+    <div id="ped-msg" class="delta-neg" role="alert"></div>
+    <div class="row"><button class="primary sm" id="ped-forn-ok" data-act="pedFornecedor" data-id="${id}" ${S.busy || !ativos.length ? 'disabled' : ''}>Confirmar e gerar PDF</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
+}
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-pedforn]')) return;
+  const n = document.querySelectorAll('[data-pedforn]:checked').length, b = $('#ped-forn-ok'); if (!b) return;
+  b.textContent = n > 1 ? `Pedir cotação a ${n} fornecedores e gerar PDFs` : 'Confirmar e gerar PDF';
+  const m = $('#ped-msg'); if (m) m.textContent = '';
+});
 function pedPassos(p){
   const quem = (id, em) => id || em ? `${esc(nameOf(id) || '—')}${em ? ` · ${fmtD(dataLocal(em))} ${fmtH(em)}` : ''}` : '';
   const passo = (n, titulo, feito, info, atual) => `<li class="passo${feito ? ' feito' : ''}${atual ? ' atual' : ''}"><span class="bola">${feito ? '✓' : n}</span><div><b>${titulo}</b><div class="muted">${info || (atual ? 'Aguardando' : '&nbsp;')}</div></div></li>`;
@@ -1083,7 +1267,7 @@ function vPedidos(){
     if (open) {
       const b = [];
       if (p.status === 'solicitado' && podeEtapa('autorizar') && !ac) b.push(`<button class="primary sm" data-act="pedAutorizar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Autorizar</button><button class="danger sm" data-act="pedAcao" data-acao="recusar" data-id="${id}">Recusar</button>`);
-      if (p.status === 'autorizado' && podeEtapa('fornecedor') && !ac) b.push(`<button class="primary sm" data-act="pedAcao" data-acao="fornecedor" data-id="${id}">Informar pedido ao fornecedor</button>`);
+      if (p.status === 'autorizado' && podeEtapa('fornecedor') && !ac) b.push(`<button class="primary sm" data-act="pedAcao" data-acao="fornecedor" data-id="${id}">Pedir ao fornecedor (PDF)</button>`);
       if (['solicitado','autorizado','pedido_fornecedor'].includes(p.status) && !p.nota_id && (souDono || podeEtapa('autorizar') || podeEtapa('fornecedor')) && !ac) b.push(`<button class="ghost sm" data-act="pedAcao" data-acao="cancelar" data-id="${id}" style="color:var(--crit)">Cancelar pedido</button>`);
       if (p.status === 'pedido_fornecedor') b.push(p.nota_id ? (podeVer('notas') ? `<button class="sm" data-act="pedVerNota" data-nota="${esc(p.nota_id)}">Ver NF ${esc(notaNum(p.nota_id) || '')}</button>` : '<span class="pill ok">Nota fiscal lançada</span>')
         : pode('notas') ? `<button class="primary sm" data-act="pedNota" data-id="${id}">Lançar nota fiscal deste pedido</button>` : '');
@@ -1091,9 +1275,7 @@ function vPedidos(){
         <div id="ped-msg" class="delta-neg" role="alert"></div><div class="row"><button class="danger sm" data-act="${act}" data-id="${id}" ${S.busy ? 'disabled' : ''}>${btn}</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
       if (ac === 'recusar') b.push(motivoBox('Motivo da recusa (obrigatório)', 'pedRecusar', 'Recusar pedido'));
       if (ac === 'cancelar') b.push(motivoBox('Motivo do cancelamento (obrigatório)', 'pedCancelar', 'Cancelar pedido'));
-      if (ac === 'fornecedor') b.push(`<div class="form" style="flex:1"><label class="f w2">Fornecedor<input id="ped-forn" list="dl-forn" maxlength="120" placeholder="Para quem foi pedido (opcional)"></label>
-        <label class="f w2">Observação<input id="ped-obs" maxlength="500" placeholder="Ex.: pedido por e-mail, nº do orçamento, previsão de entrega"></label>
-        <div class="row" style="grid-column:1/-1"><button class="primary sm" data-act="pedFornecedor" data-id="${id}" ${S.busy ? 'disabled' : ''}>Confirmar pedido ao fornecedor</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`);
+      if (ac === 'fornecedor') b.push(pedFornForm(p));
       acoes = b.filter(Boolean).join('');
     }
     return `<tr class="click${open ? ' aberta' : ''}" data-act="pedToggle" data-id="${id}" aria-expanded="${open}"><td class="num"><b>${id}</b></td><td>${fmtD(dataLocal(p.solicitado_em))} <span class="muted">${fmtH(p.solicitado_em)}</span></td>
@@ -1103,6 +1285,7 @@ function vPedidos(){
         ${pedPassos(p)}
         ${p.motivo ? `<div class="motivo-exc"><div><b>Motivo ${p.status === 'recusado' ? 'da recusa' : 'do cancelamento'}:</b> ${esc(p.motivo)}</div></div>` : ''}
         ${p.obs_fornecedor ? `<div class="muted">Observação do pedido ao fornecedor: ${esc(p.obs_fornecedor)}</div>` : ''}
+        ${(p.fornecedores || []).length ? `<div class="row ped-pdfs"><span class="muted">${p.fornecedores.length > 1 ? 'Cotação enviada a:' : 'Ordem de compra para:'}</span>${p.fornecedores.map(f => `<button class="sm" data-act="pedPdf" data-id="${id}" data-forn="${esc(f.id)}" title="Baixar o PDF enviado a ${esc(f.nome)}">PDF · ${esc(f.nome)}</button>`).join('')}</div>` : ''}
         <div class="tablewrap"><table><thead><tr><th>Item</th><th>Categoria</th><th class="n">Qtd pedida</th><th class="n">Estoque no pedido</th><th class="n">Estoque agora</th></tr></thead><tbody>
           ${itens.map(l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return `<tr><td>${esc(l.nome)}</td><td><span class="row" style="gap:6px">${capDot(l.categoria)}${esc(CATNAME[l.categoria] || '')}</span></td><td class="n"><b>${fmtN(l.qtd)}</b> <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.saldo)}</td><td class="n">${it ? fmtN(it.saldo) : '<span class="muted">desativado</span>'}</td></tr>`; }).join('')}
         </tbody></table></div>
@@ -1798,7 +1981,8 @@ document.addEventListener('click', e => {
       pedEtapa('analisar_pedido', id, {p_autorizar:false, p_motivo:m}, 'Pedido recusado.'); return; }
     case 'pedCancelar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Escreva o motivo do cancelamento (pelo menos 5 letras).'; return; }
       pedEtapa('cancelar_pedido', id, {p_motivo:m}, 'Pedido cancelado.'); return; }
-    case 'pedFornecedor': pedEtapa('pedido_ao_fornecedor', id, {p_fornecedor:($('#ped-forn')?.value || '').trim(), p_obs:($('#ped-obs')?.value || '').trim()}, 'Pedido ao fornecedor registrado.'); return;
+    case 'pedFornecedor': pedConfirmarFornecedor(id); return;
+    case 'pedPdf': pedBaixarPdf(id, b.dataset.forn); return;
     case 'pedNota': pedParaNota(id); return;
     case 'pedVerNota': S.nfOpen = b.dataset.nota; S.nfSoExcluidas = false; location.hash = 'notas'; return;
     case 'nfToggle': if (e.target.closest('button')) return; S.nfOpen = S.nfOpen === id ? null : id; S.nfConfirm = null; break;
@@ -2051,7 +2235,7 @@ function vUsuarios(){
   </tbody></table></div>`;
   const perfisCard = `<section class="stack" style="gap:10px"><h3>Perfis de acesso</h3>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${Object.entries(PERFIS).map(([k,x]) => `<div class="kpi"><span class="eyebrow">${esc(x.nome)}</span><small style="font-size:13px;color:var(--ink)">${esc(x.desc)}</small></div>`).join('')}</div>
-      ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Material) e <b>Informar pedido ao fornecedor</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
+      ${matrix}<p class="muted" style="margin:0;font-size:12.5px">Funções extras, marcadas em cada usuário (qualquer perfil): <b>Autorizar pedidos</b> (etapa 2 da Solicitação de Material) e <b>Pedir ao fornecedor (PDF)</b> (etapa 3). O Administrador faz todas as etapas e lança a nota fiscal a partir do pedido.</p></section>`;
   const head = `<div><p class="muted" style="margin:0;max-width:72ch">Seu perfil: <b>${esc(perfilNome(p))}</b>. ${PERFIS[p] ? esc(PERFIS[p].desc) : ''}</p></div>`;
   if (!podeVer('usuarios')) return `<div class="stack">${head}${perfisCard}</div>`;
   const souAdmin = p === 'admin';
