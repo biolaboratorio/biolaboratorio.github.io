@@ -1137,7 +1137,7 @@ async function pdfPedido(p, forn){
   novaPagina();
   rotVal(M, y, 'Número do Pedido:', '#' + p.id); rotVal(220, y, 'Data:', pdfDataHora(p.solicitado_em)); rotVal(390, y, 'Autorização:', pdfDataHora(p.analisado_em)); y += 18;
   rotVal(M, y, 'Fornecedor:', forn.nome); rotVal(390, y, 'CNPJ:', forn.cnpj ? fmtCnpj(forn.cnpj) : ''); y += 15;
-  rotVal(M, y, 'Contato:', forn.contato); rotVal(390, y, 'Telefone:', forn.telefone); y += 12;
+  rotVal(M, y, 'Contato:', forn.contato); rotVal(390, y, 'Telefone:', fmtTel(forn.telefone)); y += 12;
   L(M, y, D, y, 1, '0.2 0.2 0.2'); y += 34;
   T(W / 2, y, titulo, 20, true, 'c'); y += 14;
   if (cot) { T(W / 2, y + 4, 'Favor enviar a cotação dos itens abaixo, com preço unitário, prazo de entrega e condições de pagamento.', 9, false, 'c', '0.3 0.3 0.3'); y += 14; }
@@ -1161,7 +1161,7 @@ async function pdfPedido(p, forn){
   const end = unEnderecoTxt(un) || unEnderecoTxt(mz);
   bloco('Endereço para Entrega:', end ? `${un.nome || ''} — ${end}` : '');
   const temContato = un.contato || un.telefone || un.email;
-  bloco('Contato para Entrega:', (temContato ? [un.contato, un.telefone, un.email] : [mz.telefone, mz.email]).filter(Boolean).join(' · '));
+  bloco('Contato para Entrega:', (temContato ? [un.contato, fmtTel(un.telefone), un.email] : [fmtTel(mz.telefone), mz.email]).filter(Boolean).join(' · '));
   // assinaturas
   const ya = H - 92;
   L(M + 10, ya, M + 220, ya, 0.8, '0.2 0.2 0.2'); L(D - 220, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
@@ -1208,7 +1208,7 @@ function pedFornForm(p){
   const ativos = (S.forns || []).filter(f => f.ativo).map(f => ({...f, sug: doItem.has(f.nome.toLowerCase())}))
     .sort((a, b) => (b.sug - a.sug) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const lista = ativos.length ? ativos.map(f => `<label class="chk forn-op"><input type="checkbox" data-pedforn value="${esc(f._id)}"> <span><b>${esc(f.nome)}</b>${f.sug ? ' <span class="pill ok">fornecedor do item</span>' : ''}
-      <span class="muted">${[f.cnpj ? 'CNPJ ' + fmtCnpj(f.cnpj) : 'sem CNPJ', f.contato, f.telefone].filter(Boolean).map(esc).join(' · ')}</span></span></label>`).join('')
+      <span class="muted">${[f.cnpj ? 'CNPJ ' + fmtCnpj(f.cnpj) : 'sem CNPJ', f.contato, fmtTel(f.telefone)].filter(Boolean).map(esc).join(' · ')}</span></span></label>`).join('')
     : `<div class="muted">Nenhum fornecedor ativo no cadastro.${podeVer('fornecedores') ? ' Cadastre em Cadastro › Fornecedores.' : ' Peça ao Administrador para cadastrar.'}</div>`;
   return `<div class="stack ped-forn" style="gap:10px">
     <div><b>Para quem enviar?</b> <span class="muted">Marque um fornecedor para a Ordem de Compra, ou mais de um para pedir cotação. Sai um PDF para cada fornecedor, só com a descrição e a quantidade dos itens.</span></div>
@@ -2048,6 +2048,7 @@ document.addEventListener('click', e => {
       const cnpj = ($('#un-cnpj-edit')?.value || '').trim(); if (cnpj && !cnpjValido(cnpj)) return toast('CNPJ inválido. Confira os 14 números.');
       const end = {}; UN_END.forEach(([k]) => end[k] = ($('#un-end-' + k)?.value || '').trim());
       if (end.cep && soDigitos(end.cep).length !== 8) return toast('O CEP precisa ter 8 números.');
+      if (!telValido(end.telefone)) return toast('Telefone inválido. Use DDD + número: (22) 2741-1234 ou (22) 99876-5432.'); end.telefone = fmtTel(end.telefone);
       if (end.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(end.email)) return toast('E-mail inválido.');
       unSalvar(id, nome, null, cnpj, end); return; }
     case 'unAtiva': { const u = S.todasUnidades.find(x => x.id === id); if (u) unSalvar(id, u.nome, !u.ativa); return; }
@@ -2350,6 +2351,22 @@ async function catRpc(fn, args, ok){
 }
 // ---------- FORNECEDORES ----------
 const soDigitos = v => String(v || '').replace(/\D/g, '');
+// telefone: (DDD) número-sufixo · (22) 2741-1234 · (22) 99876-5432 · 0800 123 4567
+function telMascara(v){
+  const d = soDigitos(v).slice(0, 11);
+  if (!d) return '';
+  if (d[0] === '0') return d.length <= 4 ? d : d.length <= 7 ? `${d.slice(0,4)} ${d.slice(4)}` : `${d.slice(0,4)} ${d.slice(4,7)} ${d.slice(7)}`;
+  if (d.length <= 2) return '(' + d;
+  const n = d.slice(2), cel = d.length === 11;
+  return `(${d.slice(0,2)}) ` + (n.length <= 4 ? n : `${n.slice(0, cel ? 5 : 4)}-${n.slice(cel ? 5 : 4)}`);
+}
+const telValido = v => { const d = soDigitos(v); return !d || (d[0] === '0' ? /^0[358]00\d{7}$/.test(d) : (d.length === 10 || d.length === 11) && !/^0/.test(d)); };
+const fmtTel = v => { const d = soDigitos(v); return d.length === 10 || d.length === 11 ? telMascara(d) : (v || ''); };
+document.addEventListener('input', e => { const t = e.target; if (!t.matches || !t.matches('[data-tel]')) return;
+  const m = telMascara(t.value); if (m === t.value) return;
+  const ate = soDigitos(t.value.slice(0, t.selectionStart ?? t.value.length)).length;   // mantém o cursor depois do mesmo dígito
+  let pos = 0, n = 0; while (pos < m.length && n < ate) { if (/\d/.test(m[pos])) n++; pos++; }
+  t.value = m; if (document.activeElement === t) t.setSelectionRange(pos, pos); });
 function fmtCnpj(v){ const d = soDigitos(v); return d.length === 14 ? `${d.slice(0,2)}.${d.slice(2,5)}.${d.slice(5,8)}/${d.slice(8,12)}-${d.slice(12)}` : (v || ''); }
 function cnpjValido(v){
   const d = soDigitos(v); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
@@ -2371,7 +2388,7 @@ function vFornecedores(){
       <label class="f w2">Nome / razão social<input id="fo-nome" value="${esc(f?.nome || '')}" maxlength="120" autocomplete="off"></label>
       <label class="f">CNPJ<input id="fo-cnpj" value="${esc(fmtCnpj(f?.cnpj || ''))}" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
       <label class="f">Pessoa de contato<input id="fo-contato" value="${esc(f?.contato || '')}" maxlength="120" autocomplete="off"></label>
-      <label class="f">Telefone / WhatsApp<input id="fo-tel" value="${esc(f?.telefone || '')}" inputmode="tel" maxlength="40" placeholder="(22) 99999-9999" autocomplete="off"></label>
+      <label class="f">Telefone / WhatsApp<input id="fo-tel" value="${esc(fmtTel(f?.telefone || ''))}" data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999" autocomplete="off"></label>
       <label class="f w2">E-mail<input id="fo-email" type="email" value="${esc(f?.email || '')}" maxlength="120" autocomplete="off"></label>
       <label class="f w2">O que fornece<input id="fo-cat" value="${esc(f?.categorias || '')}" maxlength="200" placeholder="Ex.: Reagentes de bioquímica, gasometria"></label>
       <label class="f w3">Observação<input id="fo-obs" value="${esc(f?.observacao || '')}" maxlength="500" placeholder="Ex.: prazo de entrega, condições, representante"></label>
@@ -2385,7 +2402,7 @@ function vFornecedores(){
     return `<tr class="${f.ativo === false ? 'inativo' : ''}${aberto ? ' aberta' : ''}"><td><b>${esc(f.nome)}</b>${f.categorias ? `<div class="muted" style="font-size:12px">${esc(f.categorias)}</div>` : ''}</td>
       <td class="num nowrap-d">${f.cnpj ? esc(fmtCnpj(f.cnpj)) : '—'}</td>
       <td>${esc(f.contato || '—')}</td>
-      <td class="nowrap-d">${f.telefone ? esc(f.telefone) : '—'}</td>
+      <td class="nowrap-d">${f.telefone ? esc(fmtTel(f.telefone)) : '—'}</td>
       <td>${f.email ? `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : '—'}</td>
       <td class="n">${ni}</td><td class="n">${nn}</td>
       <td style="white-space:nowrap">${!pode('fornecedores') ? (f.ativo === false ? '<span class="pill neu">Desativado</span>' : '<span class="pill ok">Ativo</span>') : `<span class="row" style="gap:10px;flex-wrap:nowrap">${f.ativo !== false ? `<button class="ghost sm" data-act="fornEdit" data-id="${esc(f._id)}">Editar</button>` : ''}
@@ -2405,10 +2422,11 @@ function vFornecedores(){
 async function fornSalvar(id){
   if (!pode('fornecedores') || S.busy) return;
   const g = k => ($(k)?.value || '').trim();
-  const f = {nome:g('#fo-nome'), cnpj:g('#fo-cnpj'), contato:g('#fo-contato'), tel:g('#fo-tel'), email:g('#fo-email'), cat:g('#fo-cat'), obs:g('#fo-obs')};
+  const f = {nome:g('#fo-nome'), cnpj:g('#fo-cnpj'), contato:g('#fo-contato'), tel:fmtTel(g('#fo-tel')), email:g('#fo-email'), cat:g('#fo-cat'), obs:g('#fo-obs')};
   const msg = $('#fo-msg'); const erro = t => { if (msg) msg.textContent = t; };
   if (!f.nome) return erro('Informe o nome do fornecedor.');
   if (f.cnpj && !cnpjValido(f.cnpj)) return erro('CNPJ inválido. Confira os 14 números.');
+  if (!telValido(f.tel)) return erro('Telefone inválido. Use DDD + número: (22) 2741-1234 ou (22) 99876-5432.');
   if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return erro('Confira o e-mail.');
   if ((S.forns || []).some(x => norm(x.nome) === norm(f.nome) && String(x._id) !== String(id))) return erro(`Já existe um fornecedor chamado ${f.nome}.`);
   S.busy = true; render();
@@ -2498,11 +2516,11 @@ const nomeMatriz = id => { const m = (S.matrizes || []).find(x => String(x.id) =
 function vMatriz(){
   if (!Array.isArray(S.matrizes)) return `<div class="panel empty">O cadastro da Matriz ainda não está ativado no banco. ${perfilAtual() === 'admin' ? 'Rode o arquivo 29-cadastro-matriz.sql no Supabase.' : 'Avise o Administrador.'}</div>`;
   const pm = pode('matriz'), m = S.matrizes[0] || null, ed = S.mzEdit || (!m && pm);
-  const val = (k) => k === 'cnpj' ? fmtCnpj(m?.cnpj || '') : k === 'cep' ? fmtCep(m?.cep || '') : (m?.[k] || '');
+  const val = (k) => k === 'cnpj' ? fmtCnpj(m?.cnpj || '') : k === 'cep' ? fmtCep(m?.cep || '') : k === 'telefone' ? fmtTel(m?.telefone || '') : (m?.[k] || '');
   if (ed && pm) {
     const campo = ([k, nm, w]) => k === 'uf'
       ? `<label class="f"><span>${nm}</span><select id="mz-uf"><option value="">—</option>${UFS.map(u => `<option ${val('uf') === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>`
-      : `<label class="f ${w}"><span>${nm}${k === 'razao_social' ? ' *' : ''}</span><input id="mz-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : ''} ${k === 'cnpj' || k === 'cep' ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="${k === 'observacao' ? 500 : 200}"></label>`;
+      : `<label class="f ${w}"><span>${nm}${k === 'razao_social' ? ' *' : ''}</span><input id="mz-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cnpj' || k === 'cep' ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="${k === 'observacao' ? 500 : 200}"></label>`;
     return `<section class="panel stack" style="gap:12px"><h3>${m ? 'Editar Matriz' : 'Cadastrar Matriz'}</h3>
       <div class="form">${MZ_CAMPOS.map(campo).join('')}</div>
       <div id="mz-msg" class="delta-neg" role="alert"></div>
@@ -2522,7 +2540,7 @@ function vMatriz(){
         ${pm ? '<button class="primary" data-act="mzEdit" data-id="1">Editar dados</button>' : ''}</div>
       <div class="mz-grid">
         ${linha('CNPJ', fmtCnpj(m.cnpj))}${linha('Inscrição estadual', m.inscricao_estadual)}${linha('Inscrição municipal', m.inscricao_municipal)}${linha('CNES', m.cnes)}
-        ${linha('Endereço', endereco)}${linha('Telefone', m.telefone)}${linha('E-mail', m.email)}${linha('Site', m.site)}
+        ${linha('Endereço', endereco)}${linha('Telefone', fmtTel(m.telefone))}${linha('E-mail', m.email)}${linha('Site', m.site)}
         ${linha('Responsável técnico', [m.responsavel_tecnico, m.registro_conselho].filter(Boolean).join(' · '))}${linha('Observação', m.observacao)}
       </div>
       <p class="muted" style="margin:0;font-size:12px">Atualizada em ${fmtD(dataLocal(m.atualizado_em))} ${fmtH(m.atualizado_em)}.</p>
@@ -2534,6 +2552,8 @@ function vMatriz(){
 async function mzSalvar(id){
   if (!pode('matriz') || S.busy) return;
   const d = {}; MZ_CAMPOS.forEach(([k]) => d[k] = ($('#mz-' + k)?.value || '').trim());
+  if (!telValido(d.telefone)) return toast('Telefone inválido. Use DDD + número: (22) 2741-1234 ou (22) 99876-5432.');
+  d.telefone = fmtTel(d.telefone);
   const msg = $('#mz-msg'), erro = t => { if (msg) msg.textContent = t; };
   if (!d.razao_social) return erro('Informe a razão social.');
   if (d.cnpj && !cnpjValido(d.cnpj)) return erro('CNPJ inválido. Confira os 14 números.');
@@ -2614,11 +2634,11 @@ const UN_END = [['cep','CEP',''], ['logradouro','Endereço (rua, avenida)','w2']
   ['cidade','Cidade',''], ['uf','UF',''], ['contato','Contato para entrega (nome)','w2'], ['telefone','Telefone',''], ['email','E-mail','w2']];
 const unEnderecoTxt = u => [u.logradouro, u.numero, u.complemento, u.bairro, [u.cidade, u.uf].filter(Boolean).join('/'), u.cep ? 'CEP ' + fmtCep(u.cep) : ''].filter(Boolean).join(', ');
 function unEnderecoForm(u){
-  const val = k => k === 'cep' ? fmtCep(u[k] || '') : (u[k] || '');
+  const val = k => k === 'cep' ? fmtCep(u[k] || '') : k === 'telefone' ? fmtTel(u[k] || '') : (u[k] || '');
   return `<div class="un-end-form"><div class="eyebrow" style="margin:10px 0 6px">Endereço de entrega e contato <span class="muted" style="text-transform:none;letter-spacing:0">· sai no PDF do pedido ao fornecedor</span></div>
     <div class="form">${UN_END.map(([k, nm, w]) => k === 'uf'
       ? `<label class="f"><span>${nm}</span><select id="un-end-uf"><option value="">—</option>${UFS.map(x => `<option ${val('uf') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`
-      : `<label class="f ${w}"><span>${nm}</span><input id="un-end-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'type="tel"' : ''} ${k === 'cep' ? 'inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'logradouro' ? 150 : 120}"></label>`).join('')}</div>
+      : `<label class="f ${w}"><span>${nm}</span><input id="un-end-${k}" value="${esc(val(k))}" ${k === 'email' ? 'type="email"' : k === 'telefone' ? 'data-tel type="tel" inputmode="tel" maxlength="16" placeholder="(22) 99999-9999"' : ''} ${k === 'cep' ? 'inputmode="numeric" placeholder="00000-000"' : ''} autocomplete="off" maxlength="${k === 'logradouro' ? 150 : 120}"></label>`).join('')}</div>
     <p class="muted" style="font-size:12px;margin:6px 0 0">Sem endereço aqui, o PDF usa o endereço e o telefone da Matriz.</p></div>`;
 }
 async function unSalvar(id, nome, ativa, cnpj, end){
