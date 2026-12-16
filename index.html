@@ -314,6 +314,7 @@ tr.inativo td{color:var(--muted)}
 .ped-itens-wrap{contain:inline-size}
 .ped-itens th{white-space:normal;vertical-align:bottom}
 .ped-itens input.ped-aut{width:90px;text-align:right}
+.folha-cont span{font-size:12.5px}
 .nc-bloco{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)} .nc-bloco.aberta{border-color:var(--crit);background:var(--crit-soft)}
 .nf-nao-entregue td{background:var(--crit-soft)} .nf-nao-entregue input:disabled{opacity:.5}
 .nf-entregue{font-size:12.5px;margin-bottom:4px;white-space:nowrap}
@@ -940,6 +941,8 @@ function vAtualizar(){
         <label class="f">Data da atualização<input type="date" id="upd-data" data-upd="data" value="${esc(d.data)}"></label>
       </div>
       <label class="f" style="flex:1;max-width:320px">Buscar item<input id="upd-q" data-upd="q" type="search" placeholder="Ex.: creatinina" value="${esc(d.q)}"></label>
+      <div class="f folha-cont"><span>Folha de contagem ${todos ? '(todas as categorias)' : '(' + esc(CATNAME[d.cat] || '') + ')'}</span>
+        <div class="row" style="gap:6px"><button class="sm" data-act="folhaPdf" ${itens.length ? '' : 'disabled'}>PDF</button><button class="sm" data-act="folhaXlsx" ${itens.length ? '' : 'disabled'}>Excel</button></div></div>
     </div>
     <div class="tablewrap"><table class="upd-table"><thead><tr><th>Item</th><th class="n">Saldo atual</th><th class="n">Recebido</th><th class="n">${lbl}</th><th class="n">Novo saldo</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="5" class="empty">Nenhum item encontrado. Cadastre itens na aba Itens.</td></tr>`}</tbody></table></div>
@@ -1218,6 +1221,127 @@ function pedNcBloco(p){
     ${nc.obs ? `<div><b>Observação:</b> ${esc(nc.obs)}</div>` : ''}
     ${!aberta ? `<div><b>Tratamento:</b> ${esc(nc.tratamento || '')} <span class="muted">· ${esc(nameOf(nc.tratada_por) || '')}, ${esc(pdfDataHora(nc.tratada_em))}</span>${nc.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(nc.nova_solicitacao)}">Ver solicitação nº ${esc(nc.nova_solicitacao)}</button>` : ''}</div>` : ''}
   </div>`;
+}
+// ---------- folha de contagem (Atualização de Estoque): PDF e Excel ----------
+function folhaItens(){
+  const d = updDraft();
+  const ordem = Object.fromEntries(CATS.map((c, i) => [c.id, i]));
+  return updItens(d.cat).sort((a, b) => (ordem[a.cat] - ordem[b.cat]) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function folhaNome(ext){
+  const d = updDraft(), un = unidadeAtual()?.nome || 'unidade';
+  const sl = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
+  return `Folha-de-contagem-${sl(un)}-${d.cat === 'todos' ? 'todas' : sl(CATNAME[d.cat] || d.cat)}-${today()}.${ext}`;
+}
+async function folhaPdf(){
+  const itens = folhaItens(), d = updDraft(), todos = d.cat === 'todos';
+  const logo = await pdfLogo();
+  const W = 595.28, H = 841.89, M = 36, D = W - M;
+  const un = unidadeAtual() || {}, mz = (S.matrizes || []).find(m => String(m.id) === String(un.matriz_id)) || (S.matrizes || [])[0] || {};
+  const paginas = []; let c = '', y = 0;
+  const T = (x, yy, t, tam = 9.5, neg = false, al = 'e', cor = '0 0 0') => {
+    const w = al === 'e' ? 0 : pdfLarg(t, tam, neg); const xx = al === 'd' ? x - w : al === 'c' ? x - w / 2 : x;
+    c += `BT ${cor} rg /${neg ? 'F2' : 'F1'} ${tam} Tf ${xx.toFixed(2)} ${(H - yy).toFixed(2)} Td (${pdfTxt(t)}) Tj ET\n`;
+  };
+  const L = (x1, y1, x2, y2, e = 0.5, cor = '0.6 0.6 0.6') => { c += `${cor} RG ${e} w ${x1} ${(H - y1).toFixed(2)} m ${x2} ${(H - y2).toFixed(2)} l S\n`; };
+  const R = (x, yy, w, h, cor) => { c += `${cor} rg ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re f\n`; };
+  const B = (x, yy, w, h) => { c += `0.45 0.45 0.45 RG 0.6 w ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re S\n`; };
+  // colunas: Item | Und | Saldo no sistema | Mínimo | Contagem | Recebido s/ NF | Observação
+  const col = {item:M + 4, und:M + 214, saldo:M + 300, min:M + 340, cont:M + 348, rec:M + 412, obs:M + 470};
+  const cab = () => {
+    if (logo) c += `q 48 0 0 48 ${(D - 48).toFixed(2)} ${(H - 26 - 48).toFixed(2)} cm /Im1 Do Q\n`;
+    y = 40; T(M, y, mz.razao_social || mz.nome_fantasia || 'Matriz', 12, true); y += 14;
+    T(M, y, `Unidade: ${un.nome || ''}${un.cnpj ? '   CNPJ: ' + fmtCnpj(un.cnpj) : ''}`, 9); y += 22;
+    T(M, y, 'Folha de Contagem de Estoque', 16, true); y += 14;
+    T(M, y, `${todos ? 'Todas as categorias' : 'Categoria: ' + (CATNAME[d.cat] || '')} · ${itens.length} itens · saldos do sistema em ${pdfDataHora(new Date().toISOString())}`, 8.5, false, 'e', '0.3 0.3 0.3'); y += 10;
+    T(M, y + 8, 'Data da contagem: ____/____/________        Contado por: ______________________________', 9); y += 24;
+    R(M, y, D - M, 26, '0.9 0.9 0.9');
+    T(col.item, y + 16, 'Item', 8.5, true); T(col.und, y + 16, 'Und', 8.5, true); T(col.saldo, y + 11, 'Saldo no', 8, true, 'd'); T(col.saldo, y + 21, 'sistema', 8, true, 'd');
+    T(col.min, y + 16, 'Mín.', 8, true, 'd'); T(col.cont + 32, y + 11, 'Contagem', 8, true, 'c'); T(col.cont + 32, y + 21, 'física', 8, true, 'c');
+    T(col.rec + 27, y + 11, 'Recebido', 8, true, 'c'); T(col.rec + 27, y + 21, 'sem NF', 8, true, 'c'); T(col.obs, y + 16, 'Observação', 8.5, true);
+    y += 26;
+  };
+  const nova = () => { if (c) paginas.push(c); c = ''; cab(); };
+  nova();
+  let catAtual = null;
+  for (const i of itens) {
+    const ls = pdfQuebra(i.nome, col.und - col.item - 6, 9), h = Math.max(20, 7 + ls.length * 11);
+    const precisaCat = todos && i.cat !== catAtual;
+    if (y + h + (precisaCat ? 18 : 0) > H - 70) nova();
+    if (precisaCat) { catAtual = i.cat; R(M, y, D - M, 16, '0.96 0.96 0.96'); T(col.item, y + 11.5, (CATNAME[i.cat] || '').toUpperCase(), 8, true, 'e', '0.25 0.25 0.25'); y += 16; }
+    ls.forEach((t, k) => T(col.item, y + 13 + k * 11, t, 9));
+    T(col.und, y + 13, i.unidade || '', 8.5); T(col.saldo, y + 13, fmtN(i.saldo), 9, true, 'd');
+    T(col.min, y + 13, i.minimo != null && i.minimo !== '' ? fmtN(i.minimo) : '—', 8.5, false, 'd', '0.35 0.35 0.35');
+    B(col.cont, y + 3, 64, h - 6); B(col.rec, y + 3, 54, h - 6);
+    y += h; L(M, y, D, y);
+  }
+  const ya = H - 52;
+  L(M + 10, ya, M + 230, ya, 0.8, '0.2 0.2 0.2'); L(D - 230, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
+  T(M + 120, ya + 12, 'Contado por', 8.5, false, 'c', '0.3 0.3 0.3'); T(D - 120, ya + 12, 'Conferido por', 8.5, false, 'c', '0.3 0.3 0.3');
+  paginas.push(c);
+  const blob = pdfMontar(paginas.map((cmd, i) => cmd + `BT 0.45 0.45 0.45 rg /F1 7 Tf ${M} 18 Td (${pdfTxt('Biolaboratório - Controle Laboratorial · lance a contagem em Atualização de Estoque')}) Tj ET\n`
+    + `BT 0.45 0.45 0.45 rg /F1 7 Tf ${(D - pdfLarg(`Página ${i + 1} de ${paginas.length}`, 7)).toFixed(2)} 18 Td (${pdfTxt(`Página ${i + 1} de ${paginas.length}`)}) Tj ET\n`), logo);
+  baixarBlob(blob, folhaNome('pdf'));
+}
+// Excel (.xlsx) sem bibliotecas: planilha em XML dentro de um ZIP simples (sem compressão)
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipSimples(arquivos){   // [{nome, dados:string}]
+  const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const a of arquivos) {
+    const nome = enc.encode(a.nome), dados = enc.encode(a.dados), crc = crc32(dados);
+    const loc = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(dados.length), ...u32(dados.length), ...u16(nome.length), ...u16(0)]);
+    partes.push(loc, nome, dados);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(dados.length), ...u32(dados.length), ...u16(nome.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nome);
+    off += loc.length + nome.length + dados.length;
+  }
+  const tamC = central.reduce((t, x) => t + x.length, 0);
+  const fim = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(arquivos.length), ...u16(arquivos.length), ...u32(tamC), ...u32(off), ...u16(0)]);
+  return new Blob([...partes, ...central, fim], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function folhaXlsx(){
+  const itens = folhaItens(), d = updDraft(), todos = d.cat === 'todos', un = unidadeAtual() || {};
+  const x = v => String(v ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const colL = n => String.fromCharCode(65 + n);
+  const cel = (r, ci, v, st = 0) => v === '' || v == null ? `<c r="${colL(ci)}${r}" s="${st}"/>`
+    : typeof v === 'number' ? `<c r="${colL(ci)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${colL(ci)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const cab = ['Categoria', 'Item', 'Unidade', 'Saldo no sistema', 'Estoque mínimo', 'Contagem física', 'Recebido sem NF', 'Observação'];
+  const linhas = [];
+  linhas.push(`<row r="1">${cel(1, 0, 'Folha de Contagem de Estoque', 1)}</row>`);
+  linhas.push(`<row r="2">${cel(2, 0, `Unidade: ${un.nome || ''}${un.cnpj ? ' · CNPJ ' + fmtCnpj(un.cnpj) : ''}`)}</row>`);
+  linhas.push(`<row r="3">${cel(3, 0, `${todos ? 'Todas as categorias' : 'Categoria: ' + (CATNAME[d.cat] || '')} · saldos do sistema em ${fmtD(today())} ${fmtH(new Date().toISOString())} · ${itens.length} itens`)}</row>`);
+  linhas.push(`<row r="4">${cel(4, 0, 'Data da contagem:')}${cel(4, 3, 'Contado por:')}</row>`);
+  linhas.push(`<row r="6">${cab.map((t, i) => cel(6, i, t, 2)).join('')}</row>`);
+  itens.forEach((i, k) => { const r = 7 + k;
+    linhas.push(`<row r="${r}">${cel(r, 0, CATNAME[i.cat] || '', 3)}${cel(r, 1, i.nome, 3)}${cel(r, 2, i.unidade || '', 3)}${cel(r, 3, Number(i.saldo) || 0, 4)}${cel(r, 4, i.minimo != null && i.minimo !== '' ? Number(i.minimo) : '', 4)}${cel(r, 5, '', 5)}${cel(r, 6, '', 5)}${cel(r, 7, '', 3)}</row>`); });
+  const ultima = 6 + itens.length;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="2" width="44" customWidth="1"/><col min="3" max="3" width="10" customWidth="1"/><col min="4" max="5" width="15" customWidth="1"/><col min="6" max="7" width="16" customWidth="1"/><col min="8" max="8" width="34" customWidth="1"/></cols>
+<sheetData>${linhas.join('')}</sheetData>
+<autoFilter ref="A6:H${ultima}"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.##"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF8DC"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FF9CA3AF"/></left><right style="thin"><color rgb="FF9CA3AF"/></right><top style="thin"><color rgb="FF9CA3AF"/></top><bottom style="thin"><color rgb="FF9CA3AF"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs>
+<cellXfs count="6"><xf/><xf fontId="1" applyFont="1"/><xf fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment wrapText="1" vertical="center"/></xf><xf borderId="1" applyBorder="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="164" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const blob = zipSimples([
+    {nome:'[Content_Types].xml', dados:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {nome:'_rels/.rels', dados:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {nome:'xl/workbook.xml', dados:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Contagem" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Contagem!$A$6:$H$${ultima}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Contagem!$6:$6</definedName></definedNames></workbook>`},
+    {nome:'xl/_rels/workbook.xml.rels', dados:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {nome:'xl/styles.xml', dados:styles},
+    {nome:'xl/worksheets/sheet1.xml', dados:sheet}]);
+  baixarBlob(blob, folhaNome('xlsx'));
 }
 // PDF da não conformidade de entrega (itens não entregues ou entregues a menos)
 async function pdfNaoConformidade(p){
@@ -2176,6 +2300,8 @@ document.addEventListener('click', e => {
       pedEtapa('cancelar_pedido', id, {p_motivo:m}, 'Pedido cancelado.'); return; }
     case 'pedFornecedor': pedConfirmarFornecedor(id); return;
     case 'pedNcPdf': pedBaixarNc(id); return;
+    case 'folhaPdf': folhaPdf().catch(e => toast('Não foi possível gerar o PDF: ' + (e.message || e))); return;
+    case 'folhaXlsx': try { folhaXlsx(); } catch(e) { toast('Não foi possível gerar a planilha: ' + (e.message || e)); } return;
     case 'pedNcNova': pedNcNova(id); return;
     case 'pedNcDesfazer': S.ped = null; break;
     case 'pedIr': S.pedOpen = id; S.pedFiltro = 'todos'; setTimeout(() => document.querySelector(`tr[data-id="${id}"]`)?.scrollIntoView({block:'center'}), 50); break;
