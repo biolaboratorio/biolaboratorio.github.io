@@ -1054,6 +1054,17 @@ function pedParaNota(id){
   S.nfSoExcluidas = false; location.hash = 'notas';
   setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
+// último preço de um item do pedido: o registrado no item; se não houver, o da nota fiscal mais recente com valor
+function precoPrevisto(l){
+  const x = S.cats[l.categoria]?.itens?.[l.itemId] || S.inativos?.[l.categoria]?.[l.itemId];
+  if (x && Number(x.ultimoPreco) > 0) return {v:Number(x.ultimoPreco), origem:'item'};
+  let melhor = null;
+  for (const n of S.notas || []) for (const li of n.itens || []) {
+    const vu = Number(li.valorUnit);
+    if (li.itemId === l.itemId && vu > 0 && (!melhor || String(n.data) > String(melhor.data))) melhor = {v:vu, data:n.data, origem:'nf'};
+  }
+  return melhor;
+}
 // ---------- PDF do pedido ao fornecedor (Ordem de Compra / Solicitação de Cotação) ----------
 // Gerador de PDF próprio (sem bibliotecas externas): A4, fontes Helvetica, logo em JPEG.
 const PDF_WIN = {'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
@@ -1273,8 +1284,8 @@ function vPedidos(){
     const ajustados = (p.itens || []).filter(l => l.qtd_solicitada != null && Number(l.qtd) !== Number(l.qtd_solicitada)).length;
     // previsão de custo: só depois da etapa 3 e só para quem pode pedir ao fornecedor
     const verCusto = p.status === 'pedido_fornecedor' && podeEtapa('fornecedor');
-    const precoDe = l => { const x = S.cats[l.categoria]?.itens?.[l.itemId] || S.inativos?.[l.categoria]?.[l.itemId]; return x && x.ultimoPreco != null ? Number(x.ultimoPreco) : null; };
-    const custo = verCusto ? (p.itens || []).filter(l => Number(l.qtd) > 0).reduce((a, l) => { const pr = precoDe(l); if (pr == null) a.sem++; else a.tot += pr * Number(l.qtd); return a; }, {tot:0, sem:0}) : null;
+    const precoDe = l => precoPrevisto(l)?.v ?? null;
+    const custo = verCusto ? (p.itens || []).filter(l => Number(l.qtd) > 0).reduce((a, l) => { const pr = precoDe(l); if (pr == null) a.sem++; else { a.tot += pr * Number(l.qtd); a.com++; } return a; }, {tot:0, sem:0, com:0}) : null;
     const itens = p.itens || [];
     const resumo = itens.slice(0, 2).map(l => esc(l.nome)).join(', ') + (itens.length > 2 ? ` e mais ${itens.length - 2}` : '');
     const ac = S.pedAcao && S.pedAcao.id === id ? S.pedAcao.acao : null;
@@ -1303,8 +1314,8 @@ function vPedidos(){
         ${p.motivo ? `<div class="motivo-exc"><div><b>Motivo ${p.status === 'recusado' ? 'da recusa' : 'do cancelamento'}:</b> ${esc(p.motivo)}</div></div>` : ''}
         ${p.obs_fornecedor ? `<div class="muted">Observação do pedido ao fornecedor: ${esc(p.obs_fornecedor)}</div>` : ''}
         ${(p.fornecedores || []).length ? `<div class="row ped-pdfs"><span class="muted">${p.fornecedores.length > 1 ? 'Cotação enviada a:' : 'Ordem de compra para:'}</span>${p.fornecedores.map(f => `<button class="sm" data-act="pedPdf" data-id="${id}" data-forn="${esc(f.id)}" title="Baixar o PDF enviado a ${esc(f.nome)}">PDF · ${esc(f.nome)}</button>`).join('')}</div>` : ''}
-        ${verCusto ? `<div class="custo-prev"><div><div class="eyebrow">Previsão de custo deste pedido</div><div class="custo-val">${fmtR(custo.tot)}</div></div>
-          <div class="muted" style="font-size:12.5px">Quantidade autorizada × último preço pago de cada item.${custo.sem ? ` <b>${custo.sem} ${custo.sem === 1 ? 'item sem preço registrado não entra' : 'itens sem preço registrado não entram'}</b> na soma.` : ''} É uma estimativa: o valor real vem da nota fiscal.</div></div>` : ''}
+        ${verCusto ? `<div class="custo-prev"><div><div class="eyebrow">Previsão de custo deste pedido</div><div class="custo-val">${custo.com ? fmtR(custo.tot) : '<span class="muted" style="font-size:16px;font-weight:600">Sem preço registrado</span>'}</div></div>
+          <div class="muted" style="font-size:12.5px">${custo.com ? 'Quantidade autorizada × último preço pago de cada item.' : 'Nenhum item deste pedido tem preço registrado ainda. O preço passa a existir quando o item entra numa nota fiscal com valor unitário (ou é informado no cadastro do item).'}${custo.sem && custo.com ? ` <b>${custo.sem} ${custo.sem === 1 ? 'item sem preço registrado não entra' : 'itens sem preço registrado não entram'}</b> na soma.` : ''} É uma estimativa: o valor real vem da nota fiscal.</div></div>` : ''}
         ${editaQtd ? '<div class="muted" style="font-size:12.5px">Se precisar, ajuste a <b>quantidade autorizada</b> de cada item antes de autorizar (0 = não autorizar o item).</div>' : ''}
         <div class="tablewrap ped-itens-wrap"><table class="ped-itens"><thead><tr><th>Item</th><th>Categoria</th><th class="n">Qtd pedida</th>${colAut ? '<th class="n">Qtd autorizada</th>' : ''}<th class="n">Estoque mínimo</th><th class="n">Estoque no pedido</th><th class="n">Estoque agora</th>${verCusto ? '<th class="n">Último preço</th><th class="n">Previsão</th>' : ''}</tr></thead><tbody>
           ${itens.map((l, i) => { const it = S.cats[l.categoria]?.itens?.[l.itemId], mn = (it || S.inativos?.[l.categoria]?.[l.itemId])?.minimo;
@@ -1315,7 +1326,7 @@ function vPedidos(){
                   : l.qtd_solicitada != null && Number(l.qtd) !== Number(l.qtd_solicitada)
                     ? `<b class="${Number(l.qtd) > Number(l.qtd_solicitada) ? 'aj-mais' : 'aj-menos'}">${Number(l.qtd) > Number(l.qtd_solicitada) ? '▲' : '▼'} ${fmtN(l.qtd)}</b> ${un} <span class="pill warn">ajustado</span>`
                     : `<b>${fmtN(l.qtd)}</b> ${un}`}</td>`;
-            return `<tr><td>${esc(l.nome)}</td><td><span class="row" style="gap:6px">${capDot(l.categoria)}${esc(CATNAME[l.categoria] || '')}</span></td><td class="n">${colAut && !editaQtd ? fmtN(pedida) : `<b>${fmtN(pedida)}</b>`} ${un}</td>${aut}<td class="n">${mn != null && mn !== '' ? fmtN(mn) : '<span class="muted">—</span>'}</td><td class="n">${fmtN(l.saldo)}</td><td class="n">${it ? fmtN(it.saldo) : '<span class="muted">desativado</span>'}</td>${verCusto ? (() => { const pr = precoDe(l), q = Number(l.qtd); return `<td class="n">${pr == null ? '<span class="muted">sem preço</span>' : fmtR(pr)}</td><td class="n">${q <= 0 ? '<span class="muted">—</span>' : pr == null ? '<span class="muted">—</span>' : `<b>${fmtR(pr * q)}</b>`}</td>`; })() : ''}</tr>`; }).join('')}
+            return `<tr><td>${esc(l.nome)}</td><td><span class="row" style="gap:6px">${capDot(l.categoria)}${esc(CATNAME[l.categoria] || '')}</span></td><td class="n">${colAut && !editaQtd ? fmtN(pedida) : `<b>${fmtN(pedida)}</b>`} ${un}</td>${aut}<td class="n">${mn != null && mn !== '' ? fmtN(mn) : '<span class="muted">—</span>'}</td><td class="n">${fmtN(l.saldo)}</td><td class="n">${it ? fmtN(it.saldo) : '<span class="muted">desativado</span>'}</td>${verCusto ? (() => { const pr = precoDe(l), q = Number(l.qtd); return `<td class="n">${pr == null ? `<span class="muted">${it || S.inativos?.[l.categoria]?.[l.itemId] ? 'sem preço' : 'item fora do cadastro'}</span>` : fmtR(pr)}</td><td class="n">${q <= 0 ? '<span class="muted">—</span>' : pr == null ? '<span class="muted">—</span>' : `<b>${fmtR(pr * q)}</b>`}</td>`; })() : ''}</tr>`; }).join('')}
         </tbody></table></div>
         ${acoes ? `<div class="row ped-acoes">${acoes}</div>` : ''}
       </div></td></tr>` : ''}`;
