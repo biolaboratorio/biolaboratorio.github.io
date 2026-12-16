@@ -1282,8 +1282,8 @@ function vPedidos(){
     const editaQtd = p.status === 'solicitado' && podeEtapa('autorizar') && !(S.pedAcao && S.pedAcao.id === id);
     const colAut = editaQtd || (!!p.analisado_em && p.status !== 'recusado' && p.status !== 'solicitado');
     const ajustados = (p.itens || []).filter(l => l.qtd_solicitada != null && Number(l.qtd) !== Number(l.qtd_solicitada)).length;
-    // previsão de custo: só depois da etapa 3 e só para quem pode pedir ao fornecedor
-    const verCusto = p.status === 'pedido_fornecedor' && podeEtapa('fornecedor');
+    // previsão de custo: só depois da etapa 3 e só para quem autoriza pedidos ou pede ao fornecedor
+    const verCusto = p.status === 'pedido_fornecedor' && (podeEtapa('fornecedor') || podeEtapa('autorizar'));
     const precoDe = l => precoPrevisto(l)?.v ?? null;
     const custo = verCusto ? (p.itens || []).filter(l => Number(l.qtd) > 0).reduce((a, l) => { const pr = precoDe(l); if (pr == null) a.sem++; else { a.tot += pr * Number(l.qtd); a.com++; } return a; }, {tot:0, sem:0, com:0}) : null;
     const itens = p.itens || [];
