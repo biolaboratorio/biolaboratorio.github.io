@@ -216,7 +216,13 @@ tr.inativo td{color:var(--muted)}
 .nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--crit);color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 #bottomnav a{position:relative} #bottomnav .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
 .ped-info{font-size:12px;margin-top:4px;min-height:18px} .ped-estoque{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
-.ped-lines td:first-child{width:60%}
+.ped-lines td:first-child{width:auto}
+@media (min-width:861px){
+  .ped-lines th:nth-child(2),.ped-lines td:nth-child(2){width:150px;text-align:right}
+  .ped-lines td:nth-child(2) input.qty{width:130px;text-align:right}
+  .ped-lines th:nth-child(3),.ped-lines td:nth-child(3){width:96px;text-align:right}
+  .ped-lines td{vertical-align:top}
+}
 .passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .passo{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
 .passo .bola{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sunk);color:var(--muted);font-weight:700}
