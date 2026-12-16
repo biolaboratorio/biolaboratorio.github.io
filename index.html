@@ -314,6 +314,10 @@ tr.inativo td{color:var(--muted)}
 .ped-itens-wrap{contain:inline-size}
 .ped-itens th{white-space:normal;vertical-align:bottom}
 .ped-itens input.ped-aut{width:90px;text-align:right}
+.nc-bloco{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)} .nc-bloco.aberta{border-color:var(--crit);background:var(--crit-soft)}
+.nf-nao-entregue td{background:var(--crit-soft)} .nf-nao-entregue input:disabled{opacity:.5}
+.nf-entregue{font-size:12.5px;margin-bottom:4px;white-space:nowrap}
+.nf-entregue input[type=checkbox]{width:16px;height:16px;min-width:0;padding:0;margin:0;flex:none}
 .custo-prev{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .custo-val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .aj-mais{color:var(--ok)} .aj-menos{color:var(--warn)}
@@ -1003,7 +1007,7 @@ function podeEtapa(etapa){ const u = eu(); if (u.ativo === false) return false; 
 function pedidosPendentes(){
   if (!Array.isArray(S.pedidos)) return 0;
   return S.pedidos.filter(p => (p.status === 'solicitado' && podeEtapa('autorizar')) || (p.status === 'autorizado' && podeEtapa('fornecedor'))
-    || (p.status === 'pedido_fornecedor' && !p.nota_id && pode('notas'))).length;
+    || (p.status === 'pedido_fornecedor' && !p.nota_id && !p.nc && pode('notas')) || (p.nc?.status === 'aberta' && p.solicitado_por === S.uid)).length;
 }
 function pedDraft(){ if (!S.ped) S.ped = {linhas:[{ref:'', qtd:''}]}; return S.ped; }
 function pedInfo(ref){
@@ -1012,6 +1016,14 @@ function pedInfo(ref){
   if (!it) return '<span class="delta-neg">Escolha um item da lista (só itens cadastrados e ativos).</span>';
   const st = status(it);
   return `<span class="ped-estoque">Estoque atual: <b>${fmtN(it.saldo)} ${esc(it.unidade || '')}</b>${it.minimo != null && it.minimo !== '' ? ` · mínimo ${fmtN(it.minimo)}` : ''} ${pill(st)}</span>`;
+}
+function pedNcNova(id){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p?.nc || !pode('pedir')) return;
+  const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return it ? it.nome + ' — ' + (CATNAME[l.categoria] || '') : ''; };
+  const linhas = (p.nc.itens || []).map(l => ({ref:ref(l), qtd:String(l.faltante).replace('.', ',')})).filter(l => l.ref);
+  S.ped = {linhas: linhas.length ? linhas : [{ref:'', qtd:''}], ncOrigem:String(p.id)};
+  if (linhas.length < (p.nc.itens || []).length) toast('Alguns itens não estão mais ativos no cadastro e ficaram de fora.');
+  render(); setTimeout(() => $('#ped-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
 async function pedEnviar(){
   if (!pode('pedir') || S.busy) return;
@@ -1030,7 +1042,10 @@ async function pedEnviar(){
   try {
     const {data, error} = await sb.rpc('criar_pedido', {p_unidade:S.unidade, p_itens:itens});
     if (error) throw (/criar_pedido|schema cache|function/i.test(error.message || '') ? new Error('Para usar a Solicitação de Material, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
-    toast(`Pedido nº ${data} enviado. Status: Solicitado.`); S.ped = null; S.pedOpen = String(data); S.pedFiltro = 'todos';
+    toast(`Pedido nº ${data} enviado. Status: Solicitado.`);
+    if (d.ncOrigem) { const {error:et} = await sb.rpc('tratar_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.ncOrigem), p_tratamento:'', p_nova:Number(data)});
+      if (et) toast('A solicitação foi enviada, mas a não conformidade não foi marcada como tratada: ' + (et.message || 'erro')); }
+    S.ped = null; S.pedOpen = String(data); S.pedFiltro = 'todos';
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
@@ -1050,7 +1065,7 @@ function pedParaNota(id){
   const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p || !pode('notas')) return;
   const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return (it?.nome || l.nome) + ' — ' + (CATNAME[l.categoria] || ''); };
   S.nf = {editId:null, pedidoId:String(p.id), numero:'', data:today(), fornecedor:(p.fornecedores || []).length === 1 ? p.fornecedores[0].nome : (p.fornecedores || []).length > 1 ? '' : p.fornecedor || '', obs:`Pedido nº ${p.id}`, total:'', entrada:true,
-    linhas:(p.itens || []).filter(l => Number(l.qtd) > 0).map(l => ({ref:ref(l), qtd:String(l.qtd).replace('.', ','), vu:'', lote:'', val:''}))};
+    linhas:(p.itens || []).map((l, i) => ({l, i})).filter(x => Number(x.l.qtd) > 0).map(({l, i}) => ({ref:ref(l), qtd:String(l.qtd).replace('.', ','), vu:'', lote:'', val:'', pedIdx:i, pedQtd:Number(l.qtd), entregue:true})), ncObs:''};
   S.nfSoExcluidas = false; location.hash = 'notas';
   setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
@@ -1191,6 +1206,87 @@ async function pdfPedido(p, forn){
     + `BT 0.45 0.45 0.45 rg /F1 7.5 Tf ${(D - pdfLarg(`Página ${i + 1} de ${paginas.length}`, 7.5)).toFixed(2)} 22 Td (${pdfTxt(`Página ${i + 1} de ${paginas.length}`)}) Tj ET\n`);
   return pdfMontar(finais, logo);
 }
+const podeTratarNc = p => p.solicitado_por === S.uid || perfilAtual() === 'admin' || podeEtapa('autorizar');
+function pedNcBloco(p){
+  const nc = p.nc, aberta = nc.status === 'aberta', nota = nc.nota_id ? (S.notas || []).find(n => n._id === nc.nota_id) || {numero:nc.nota_numero || ''} : null;
+  return `<div class="nc-bloco ${aberta ? 'aberta' : ''}"><div class="row spread"><div><b>${aberta ? 'Não conformidade na entrega · aguardando tratamento' : 'Não conformidade na entrega · tratada'}</b>
+      <div class="muted" style="font-size:12.5px">Registrada por ${esc(nameOf(nc.por) || '—')} em ${esc(pdfDataHora(nc.em))}${nota ? ` · NF ${esc(nota.numero)}` : ' · nada foi entregue'}. ${aberta ? `Devolvida a ${esc(nameOf(p.solicitado_por) || 'quem solicitou')} para tratar.` : ''}</div></div>
+      <button class="sm" data-act="pedNcPdf" data-id="${esc(p.id)}">PDF da não conformidade</button></div>
+    <div class="tablewrap ped-itens-wrap"><table class="ped-itens"><thead><tr><th>Item</th><th class="n">Pedida</th><th class="n">Entregue</th><th class="n">Faltante</th><th>Situação</th></tr></thead><tbody>
+      ${(nc.itens || []).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.pedida)} <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.entregue)}</td><td class="n"><b>${fmtN(l.faltante)}</b></td><td><span class="pill ${l.tipo === 'parcial' ? 'warn' : 'crit'}">${l.tipo === 'parcial' ? 'Parcial' : 'Não entregue'}</span></td></tr>`).join('')}
+    </tbody></table></div>
+    ${nc.obs ? `<div><b>Observação:</b> ${esc(nc.obs)}</div>` : ''}
+    ${!aberta ? `<div><b>Tratamento:</b> ${esc(nc.tratamento || '')} <span class="muted">· ${esc(nameOf(nc.tratada_por) || '')}, ${esc(pdfDataHora(nc.tratada_em))}</span>${nc.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(nc.nova_solicitacao)}">Ver solicitação nº ${esc(nc.nova_solicitacao)}</button>` : ''}</div>` : ''}
+  </div>`;
+}
+// PDF da não conformidade de entrega (itens não entregues ou entregues a menos)
+async function pdfNaoConformidade(p){
+  const logo = await pdfLogo(), nc = p.nc || {};
+  const W = 595.28, H = 841.89, M = 40, D = W - M;
+  const un = (S.todasUnidades || []).find(u => u.id === p.unidade_id) || unidadeAtual() || {};
+  const mz = (S.matrizes || []).find(m => String(m.id) === String(un.matriz_id)) || (S.matrizes || [])[0] || {};
+  const nota = nc.nota_id ? (S.notas || []).find(n => n._id === nc.nota_id) || {numero:nc.nota_numero, fornecedor:nc.nota_fornecedor} : null;
+  const paginas = []; let c = '', y = 0;
+  const T = (x, yy, s, tam = 10, neg = false, al = 'e', cor = '0 0 0') => {
+    const w = al === 'e' ? 0 : pdfLarg(s, tam, neg); const xx = al === 'd' ? x - w : al === 'c' ? x - w / 2 : x;
+    c += `BT ${cor} rg /${neg ? 'F2' : 'F1'} ${tam} Tf ${xx.toFixed(2)} ${(H - yy).toFixed(2)} Td (${pdfTxt(s)}) Tj ET\n`;
+  };
+  const L = (x1, y1, x2, y2, e = 0.6, cor = '0.55 0.55 0.55') => { c += `${cor} RG ${e} w ${x1} ${(H - y1).toFixed(2)} m ${x2} ${(H - y2).toFixed(2)} l S\n`; };
+  const R = (x, yy, w, h, cor) => { c += `${cor} rg ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re f\n`; };
+  const rotVal = (x, yy, rot, val, tam = 10) => { T(x, yy, rot, tam, true); T(x + pdfLarg(rot + ' ', tam, true), yy, val || '—', tam); };
+  const cab = () => {
+    if (logo) c += `q 62 0 0 62 ${(D - 62).toFixed(2)} ${(H - 30 - 62).toFixed(2)} cm /Im1 Do Q\n`;
+    y = 48;
+    for (const l of pdfQuebra(mz.razao_social || mz.nome_fantasia || 'Matriz', D - M - 80, 14, true).slice(0, 2)) { T(M, y, l, 14, true); y += 17; }
+    rotVal(M, y, 'Unidade:', un.nome || p.unidade_id); y += 14;
+    rotVal(M, y, 'CNPJ:', un.cnpj ? fmtCnpj(un.cnpj) : 'não informado'); y += 12;
+    y = Math.max(y, 100); L(M, y, D, y, 1, '0.2 0.2 0.2'); y += 18;
+  };
+  const nova = () => { if (c) paginas.push(c); c = ''; cab(); };
+  nova();
+  rotVal(M, y, 'Pedido nº:', '#' + p.id); rotVal(200, y, 'Solicitado em:', pdfDataHora(p.solicitado_em)); rotVal(390, y, 'Registrado em:', pdfDataHora(nc.em)); y += 15;
+  rotVal(M, y, 'Fornecedor:', nota?.fornecedor || p.fornecedor || ''); rotVal(390, y, 'NF:', nota ? nota.numero : 'nenhuma (nada entregue)'); y += 15;
+  rotVal(M, y, 'Solicitante:', nameOf(p.solicitado_por) || ''); rotVal(390, y, 'Recebido por:', nameOf(nc.por) || ''); y += 12;
+  L(M, y, D, y, 1, '0.2 0.2 0.2'); y += 32;
+  T(W / 2, y, 'Não Conformidade na Entrega', 19, true, 'c'); y += 16;
+  T(W / 2, y, 'Itens do pedido que não foram entregues ou foram entregues em quantidade menor.', 9, false, 'c', '0.3 0.3 0.3'); y += 20;
+  const cx = {d:M + 6, p:D - 190, e:D - 130, f:D - 70, s:D - 62}, larg = cx.p - cx.d - 60;
+  const cabTab = () => { R(M, y, D - M, 20, '0.9 0.9 0.9'); T(cx.d, y + 14, 'Descrição', 9.5, true); T(cx.p, y + 14, 'Pedida', 9.5, true, 'd'); T(cx.e, y + 14, 'Entregue', 9.5, true, 'd'); T(cx.f, y + 14, 'Faltante', 9.5, true, 'd'); T(cx.s, y + 14, 'Situação', 9.5, true); y += 20; };
+  cabTab();
+  for (const l of nc.itens || []) {
+    const ls = pdfQuebra(l.nome, larg, 10), h = 8 + ls.length * 12;
+    if (y + h > H - 150) { L(M, y, D, y); nova(); cabTab(); }
+    ls.forEach((t, k) => T(cx.d, y + 14 + k * 12, t, 10));
+    T(cx.p, y + 14, fmtN(l.pedida) + ' ' + (l.unidade || ''), 10, false, 'd'); T(cx.e, y + 14, fmtN(l.entregue), 10, false, 'd');
+    T(cx.f, y + 14, fmtN(l.faltante), 10, true, 'd'); T(cx.s, y + 14, l.tipo === 'parcial' ? 'Parcial' : 'Não entregue', 9.5, true, 'e', '0.7 0.1 0.1');
+    y += h + 2; L(M, y, D, y, 0.4, '0.75 0.75 0.75');
+  }
+  y += 22;
+  const bloco = (rot, txt) => { if (!txt) return; const ls = pdfQuebra(txt, D - M - pdfLarg(rot + ' ', 10, true), 10);
+    if (y + ls.length * 13 > H - 130) nova();
+    T(M, y, rot, 10, true); ls.forEach((t, k) => T(M + pdfLarg(rot + ' ', 10, true), y + k * 13, t, 10)); y += ls.length * 13 + 6; };
+  bloco('Observação:', nc.obs);
+  bloco('Encaminhamento:', `Devolvido a ${nameOf(p.solicitado_por) || 'quem solicitou'} para tratar (nova solicitação de material ou outra providência).`);
+  if (nc.status === 'tratada') bloco('Tratamento:', `${nc.tratamento || ''} (${nameOf(nc.tratada_por) || ''}, ${pdfDataHora(nc.tratada_em)})`);
+  const ya = H - 92;
+  L(M + 10, ya, M + 220, ya, 0.8, '0.2 0.2 0.2'); L(D - 220, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
+  T(M + 115, ya + 13, nameOf(nc.por) || '', 10, true, 'c'); T(M + 115, ya + 26, 'Recebimento', 9, false, 'c', '0.3 0.3 0.3');
+  T(D - 115, ya + 13, nameOf(p.solicitado_por) || '', 10, true, 'c'); T(D - 115, ya + 26, 'Solicitante', 9, false, 'c', '0.3 0.3 0.3');
+  paginas.push(c);
+  const gerado = new Date().toISOString();
+  return pdfMontar(paginas.map((cmd, i) => cmd + `BT 0.45 0.45 0.45 rg /F1 7.5 Tf ${M} 22 Td (${pdfTxt(`Gerado em ${pdfDataHora(gerado)} · Biolaboratório - Controle Laboratorial`)}) Tj ET\n`
+    + `BT 0.45 0.45 0.45 rg /F1 7.5 Tf ${(D - pdfLarg(`Página ${i + 1} de ${paginas.length}`, 7.5)).toFixed(2)} 22 Td (${pdfTxt(`Página ${i + 1} de ${paginas.length}`)}) Tj ET\n`), logo);
+}
+function baixarBlob(blob, nome){
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function pedBaixarNc(id){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p?.nc) return;
+  try { baixarBlob(await pdfNaoConformidade(p), `Nao-Conformidade-Pedido-${p.id}.pdf`); }
+  catch(e) { toast('Não foi possível gerar o PDF: ' + (e.message || e)); }
+}
 async function pedBaixarPdf(id, fornId){
   const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p) return;
   const f = (p.fornecedores || []).find(x => String(x.id) === String(fornId)); if (!f) return;
@@ -1261,8 +1357,10 @@ function vPedidos(){
   const nAut = S.pedidos.filter(p => p.status === 'solicitado').length, nForn = S.pedidos.filter(p => p.status === 'autorizado').length, nNota = S.pedidos.filter(p => p.status === 'pedido_fornecedor' && !p.nota_id).length;
   if (podeEtapa('autorizar') && nAut) minhas.push(`<b>${nAut}</b> aguardando sua autorização`);
   if (podeEtapa('fornecedor') && nForn) minhas.push(`<b>${nForn}</b> autorizado${nForn === 1 ? '' : 's'} para pedir ao fornecedor`);
+  const nNc = S.pedidos.filter(p => p.nc?.status === 'aberta' && p.solicitado_por === S.uid).length;
+  if (nNc) minhas.push(`<b>${nNc}</b> pedido${nNc === 1 ? '' : 's'} com itens não entregues para você tratar`);
   if (pode('notas') && nNota) minhas.push(`<b>${nNota}</b> pedido${nNota === 1 ? '' : 's'} ao fornecedor sem nota fiscal lançada`);
-  const form = pode('pedir') ? `<section class="panel stack" style="gap:12px" id="ped-form"><h3>Nova solicitação</h3>
+  const form = pode('pedir') ? `<section class="panel stack" style="gap:12px" id="ped-form"><h3>Nova solicitação</h3>${d.ncOrigem ? `<div class="notice">Itens que faltaram na entrega do <b>pedido nº ${esc(d.ncOrigem)}</b>. Confira e envie: a não conformidade daquele pedido fica marcada como tratada. <button class="ghost sm" data-act="pedNcDesfazer">Não usar</button></div>` : ''}
     <div class="tablewrap"><table class="lines ped-lines"><thead><tr><th>Item</th><th class="n">Quantidade</th><th></th></tr></thead><tbody>
       ${d.linhas.map((l, i) => `<tr><td><input list="dl-itens" id="ped-ref-${i}" data-ped="ref" data-i="${i}" value="${esc(l.ref)}" placeholder="Digite e escolha o item" aria-label="Item ${i+1}">
         <div id="ped-info-${i}" class="ped-info" aria-live="polite">${pedInfo(l.ref)}</div></td>
@@ -1296,20 +1394,23 @@ function vPedidos(){
       if (p.status === 'solicitado' && podeEtapa('autorizar') && !ac) b.push(`<button class="primary sm" data-act="pedAutorizar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Autorizar</button><button class="danger sm" data-act="pedAcao" data-acao="recusar" data-id="${id}">Recusar</button>`);
       if (p.status === 'autorizado' && podeEtapa('fornecedor') && !ac) b.push(`<button class="primary sm" data-act="pedAcao" data-acao="fornecedor" data-id="${id}">Pedir ao fornecedor (PDF)</button>`);
       if (['solicitado','autorizado','pedido_fornecedor'].includes(p.status) && !p.nota_id && (souDono || podeEtapa('autorizar') || podeEtapa('fornecedor')) && !ac) b.push(`<button class="ghost sm" data-act="pedAcao" data-acao="cancelar" data-id="${id}" style="color:var(--crit)">Cancelar pedido</button>`);
-      if (p.status === 'pedido_fornecedor') b.push(p.nota_id ? (podeVer('notas') ? `<button class="sm" data-act="pedVerNota" data-nota="${esc(p.nota_id)}">Ver NF ${esc(notaNum(p.nota_id) || '')}</button>` : '<span class="pill ok">Nota fiscal lançada</span>')
+      if (p.status === 'pedido_fornecedor' && !(p.nc && !p.nota_id && ac === 'nctratar')) b.push(p.nota_id ? (podeVer('notas') ? `<button class="sm" data-act="pedVerNota" data-nota="${esc(p.nota_id)}">Ver NF ${esc(notaNum(p.nota_id) || '')}</button>` : '<span class="pill ok">Nota fiscal lançada</span>')
         : pode('notas') ? `<button class="primary sm" data-act="pedNota" data-id="${id}">Lançar nota fiscal deste pedido</button>` : '');
       const motivoBox = (rot, act, btn) => `<div class="stack" style="gap:8px;flex:1"><label class="f">${rot}<textarea id="ped-motivo" rows="2" maxlength="500"></textarea></label>
         <div id="ped-msg" class="delta-neg" role="alert"></div><div class="row"><button class="danger sm" data-act="${act}" data-id="${id}" ${S.busy ? 'disabled' : ''}>${btn}</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
       if (ac === 'recusar') b.push(motivoBox('Motivo da recusa (obrigatório)', 'pedRecusar', 'Recusar pedido'));
       if (ac === 'cancelar') b.push(motivoBox('Motivo do cancelamento (obrigatório)', 'pedCancelar', 'Cancelar pedido'));
       if (ac === 'fornecedor') b.push(pedFornForm(p));
+      if (p.nc?.status === 'aberta' && podeTratarNc(p) && !ac) b.push(`${pode('pedir') ? `<button class="primary sm" data-act="pedNcNova" data-id="${id}">Gerar nova solicitação com os itens faltantes</button>` : ''}<button class="sm" data-act="pedAcao" data-acao="nctratar" data-id="${id}">Marcar não conformidade como tratada</button>`);
+      if (ac === 'nctratar') b.push(motivoBox('Como a não conformidade foi tratada (obrigatório)', 'pedNcTratar', 'Marcar como tratada').replace('class="danger sm"', 'class="primary sm"'));
       acoes = b.filter(Boolean).join('');
     }
     return `<tr class="click${open ? ' aberta' : ''}" data-act="pedToggle" data-id="${id}" aria-expanded="${open}"><td class="num"><b>${id}</b></td><td>${fmtD(dataLocal(p.solicitado_em))} <span class="muted">${fmtH(p.solicitado_em)}</span></td>
       <td>${esc(nameOf(p.solicitado_por) || '—')}</td><td>${itens.length} · <span class="muted">${resumo}</span></td>
-      <td><span class="pill ${stCls}">${esc(stNome)}</span>${p.nota_id ? ' <span class="pill neu">NF lançada</span>' : ''}</td></tr>
+      <td><span class="pill ${stCls}">${esc(stNome)}</span>${p.nota_id ? ' <span class="pill neu">NF lançada</span>' : ''}${p.nc ? ` <span class="pill ${p.nc.status === 'aberta' ? 'crit' : 'neu'}">${p.nc.status === 'aberta' ? 'Não conformidade' : 'NC tratada'}</span>` : ''}</td></tr>
       ${open ? `<tr class="detail"><td colspan="5"><div class="stack" style="gap:12px">
         ${pedPassos(p)}
+        ${p.nc ? pedNcBloco(p) : ''}
         ${ajustados ? `<div class="notice">Na autorização, ${ajustados === 1 ? '1 item teve a quantidade ajustada' : ajustados + ' itens tiveram a quantidade ajustada'}. A coluna “Qtd pedida” mostra o que foi pedido e “Qtd autorizada”, o que vale para a compra.</div>` : ''}
         ${p.motivo ? `<div class="motivo-exc"><div><b>Motivo ${p.status === 'recusado' ? 'da recusa' : 'do cancelamento'}:</b> ${esc(p.motivo)}</div></div>` : ''}
         ${p.obs_fornecedor ? `<div class="muted">Observação do pedido ao fornecedor: ${esc(p.obs_fornecedor)}</div>` : ''}
@@ -1361,15 +1462,18 @@ function vNotas(){
   let tot = 0;
   const linhas = d.linhas.map((l, i) => {
     const it = lookupRef(l.ref); const q = parseNum(l.qtd), vu = parseNum(l.vu);
-    const sub = (q && vu) ? q*vu : null; if (sub) tot += sub;
-    return `<tr><td style="min-width:240px"><input list="dl-itens" id="nf-ref-${i}" data-nf="ref" data-i="${i}" value="${esc(l.ref)}" placeholder="Digite e escolha o item" aria-label="Item ${i+1}">
-      <div style="font-size:11.5px;margin-top:2px" class="${it?'muted':'delta-neg'}">${l.ref ? (it ? `${esc(CATNAME[it.cat])} · saldo ${fmtN(it.saldo)}` : 'Item fora do cadastro: será registrado só na nota, sem entrada no estoque') : '&nbsp;'}</div></td>
-      <td><input class="lote" id="nf-lote-${i}" data-nf="lote" data-i="${i}" value="${esc(l.lote || '')}" maxlength="40" placeholder="Lote" aria-label="Lote ${i+1}"></td>
-      <td><input class="validade" type="date" id="nf-val-${i}" data-nf="val" data-i="${i}" value="${esc(l.val || '')}" aria-label="Validade ${i+1}"></td>
-      <td><input class="qty" id="nf-qtd-${i}" data-nf="qtd" data-i="${i}" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade ${i+1}"></td>
-      <td><input class="qty" style="width:120px" id="nf-vu-${i}" data-nf="vu" data-i="${i}" inputmode="decimal" value="${esc(l.vu)}" placeholder="0,00" aria-label="Valor unitário ${i+1}"></td>
-      <td class="n" data-sub="${i}">${fmtR(sub)}</td>
-      <td><button class="ghost sm" data-act="nfDelLine" data-i="${i}" aria-label="Remover linha">Remover</button></td></tr>`;
+    const ne = l.entregue === false;
+    const sub = (!ne && q && vu) ? q*vu : null; if (sub) tot += sub;
+    const dis = ne ? 'disabled' : '';
+    const parcial = !ne && l.pedIdx != null && q != null && !isNaN(q) && q < l.pedQtd;
+    return `<tr class="${ne ? 'nf-nao-entregue' : ''}"><td style="min-width:240px">${l.pedIdx != null ? `<label class="chk nf-entregue"><input type="checkbox" data-act="nfEntregue" data-i="${i}" ${ne ? '' : 'checked'}> ${ne ? '<b>Não entregue</b>' : 'Entregue'}</label>` : ''}<input list="dl-itens" id="nf-ref-${i}" data-nf="ref" data-i="${i}" value="${esc(l.ref)}" placeholder="Digite e escolha o item" aria-label="Item ${i+1}">
+      <div style="font-size:11.5px;margin-top:2px" class="${it?'muted':'delta-neg'}">${l.ref ? (it ? `${esc(CATNAME[it.cat])} · saldo ${fmtN(it.saldo)}` : 'Item fora do cadastro: será registrado só na nota, sem entrada no estoque') : '&nbsp;'}${l.pedIdx != null ? ` · <span class="${parcial ? 'delta-neg' : ''}">pedido: ${fmtN(l.pedQtd)}${parcial ? ` (faltam ${fmtN(l.pedQtd - q)})` : ''}</span>` : ''}</div></td>
+      <td><input class="lote" ${dis} id="nf-lote-${i}" data-nf="lote" data-i="${i}" value="${esc(l.lote || '')}" maxlength="40" placeholder="Lote" aria-label="Lote ${i+1}"></td>
+      <td><input class="validade" ${dis} type="date" id="nf-val-${i}" data-nf="val" data-i="${i}" value="${esc(l.val || '')}" aria-label="Validade ${i+1}"></td>
+      <td><input class="qty" ${dis} id="nf-qtd-${i}" data-nf="qtd" data-i="${i}" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade ${i+1}"></td>
+      <td><input class="qty" ${dis} style="width:120px" id="nf-vu-${i}" data-nf="vu" data-i="${i}" inputmode="decimal" value="${esc(l.vu)}" placeholder="0,00" aria-label="Valor unitário ${i+1}"></td>
+      <td class="n" data-sub="${i}">${ne ? '<span class="pill crit">não entregue</span>' : fmtR(sub)}</td>
+      <td>${l.pedIdx != null ? '' : `<button class="ghost sm" data-act="nfDelLine" data-i="${i}" aria-label="Remover linha">Remover</button>`}</td></tr>`;
   }).join('');
 
   const rows = lista.map(n => {
@@ -1415,8 +1519,10 @@ function vNotas(){
       <div class="tablewrap"><table class="lines"><thead><tr><th>Item</th><th>Lote</th><th>Validade</th><th class="n">Qtd</th><th class="n">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>${linhas}</tbody>
         <tfoot><tr><td><button class="sm" data-act="nfAddLine">+ Adicionar item</button></td><td class="hide-m"></td><td class="hide-m"></td><td></td><td class="n"><b>Soma dos itens</b></td><td class="n"><b id="nf-total">${fmtR(tot)}</b></td><td></td></tr></tfoot></table></div>
       <div id="nf-confere" class="nf-confere" aria-live="polite">${confereHtml(d, tot)}</div>
+      ${d.pedidoId ? `<div class="stack" style="gap:6px"><div id="nf-nc-resumo" aria-live="polite">${ncResumoHtml(d)}</div>
+        <label class="f">Observação da não conformidade, se houver (sai no PDF)<textarea id="nf-ncobs" data-nf="ncObs" rows="2" maxlength="500" placeholder="Ex.: fornecedor sem estoque, previsão de entrega em 10 dias">${esc(d.ncObs || '')}</textarea></label></div>` : ''}
       <div class="row spread"><label class="row" style="gap:8px"><input type="checkbox" id="nf-entrada" data-nf="entrada" ${d.entrada?'checked':''}> Dar entrada das quantidades no estoque e atualizar o último preço</label>
-        <button class="primary" data-act="nfSave" ${S.busy?'disabled':''}>${d.editId ? 'Salvar alterações' : 'Cadastrar nota'}</button></div>
+        <button class="primary" data-act="nfSave" ${S.busy?'disabled':''}>${d.editId ? 'Salvar alterações' : d.pedidoId && d.linhas.every(l => l.entregue === false) ? 'Registrar não entrega' : 'Cadastrar nota'}</button></div>
       <div id="nf-msg" class="delta-neg" role="alert"></div>
     </section>` : ''}
     <section class="stack" style="gap:10px">
@@ -1791,9 +1897,10 @@ function notasKpis(){
 }
 function nfTotalsRefresh(){
   let tot = 0;
-  S.nf.linhas.forEach((l,i) => { const q = parseNum(l.qtd), vu = parseNum(l.vu); const sub = (q && vu) ? q*vu : null; if (sub) tot += sub; const c = document.querySelector(`[data-sub="${i}"]`); if (c) c.textContent = fmtR(sub); });
+  S.nf.linhas.forEach((l,i) => { if (l.entregue === false) return; const q = parseNum(l.qtd), vu = parseNum(l.vu); const sub = (q && vu) ? q*vu : null; if (sub) tot += sub; const c = document.querySelector(`[data-sub="${i}"]`); if (c) c.textContent = fmtR(sub); });
   const t = $('#nf-total'); if (t) t.textContent = fmtR(tot);
   const c = $('#nf-confere'); if (c) c.innerHTML = confereHtml(S.nf, tot);
+  const r = $('#nf-nc-resumo'); if (r && S.nf.pedidoId) r.innerHTML = ncResumoHtml(S.nf);
 }
 // Valor total da NF x soma dos subtotais: precisam ser iguais (ao centavo) para cadastrar
 const centavos = v => Math.round(v * 100);
@@ -1804,9 +1911,38 @@ function confereHtml(d, soma){
   if (!dif) return `<span class="pill ok">✓ Confere</span> <span>Valor total da NF igual à soma dos itens (${fmtR(inf)}).</span>`;
   return `<span class="pill crit">Não confere</span> <span>Valor total da NF ${fmtR(inf)} · soma dos itens ${fmtR(soma || 0)} · diferença de <b>${fmtR(Math.abs(dif) / 100)}</b> ${dif > 0 ? 'a menos nos itens' : 'a mais nos itens'}.</span>`;
 }
+function ncResumoHtml(d){
+  const nc = nfFaltas(d);
+  return nc.length ? `<div class="motivo-exc"><div><b>Não conformidade:</b> ${nc.length} ${nc.length === 1 ? 'item ficou faltando' : 'itens ficaram faltando'} (${nc.map(x => esc(x.nome) + (x.entregue ? ` — faltam ${fmtN(x.faltante)}` : ' — não entregue')).join('; ')}). Ao salvar, sai um PDF de não conformidade e o pedido volta para quem solicitou tratar.</div></div>`
+    : '<div class="muted" style="font-size:12.5px">Todos os itens do pedido marcados como entregues. Desmarque “Entregue” nos itens que não vieram; itens entregues a menos também contam como não conformidade.</div>';
+}
+// itens do pedido entregues a menos (ou não entregues) segundo o formulário da nota
+function nfFaltas(d){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(d.pedidoId)); if (!p) return [];
+  const ent = (p.itens || []).map(() => 0);
+  for (const l of d.linhas) if (l.pedIdx != null && l.entregue !== false) { const q = parseNum(l.qtd); if (q > 0) ent[l.pedIdx] += q; }
+  return (p.itens || []).map((l, i) => ({nome:l.nome, pedida:Number(l.qtd), entregue:ent[i], faltante:Number(l.qtd) - ent[i]})).filter(x => x.pedida > 0 && x.faltante > 0);
+}
+function nfEntregues(d){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(d.pedidoId)); if (!p) return null;
+  const ent = (p.itens || []).map(() => 0);
+  for (const l of d.linhas) if (l.pedIdx != null && l.entregue !== false) { const q = parseNum(l.qtd); if (q > 0) ent[l.pedIdx] += q; }
+  return ent;
+}
+async function nfRegistrarNc(d, notaId){
+  const {error} = await sb.rpc('registrar_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.pedidoId), p_entregues:nfEntregues(d), p_obs:(d.ncObs || '').trim(), p_nota:notaId});
+  if (error) throw (/registrar_nao_conformidade|schema cache|could not find the function/i.test(error.message || '') ? new Error('Para registrar a não conformidade, rode o arquivo 42-nao-conformidade-entrega.sql no Supabase.') : error);
+}
 async function nfSave(){
   if (!pode('notas')) return;
   const d = S.nf; const msg = $('#nf-msg');
+  if (d.pedidoId && !d.editId && d.linhas.length && d.linhas.every(l => l.entregue === false)) {
+    if (S.busy) return; S.busy = true; render();
+    try { await nfRegistrarNc(d, null); const pid = d.pedidoId; toast(`Pedido nº ${pid}: não entrega registrada. O pedido voltou para quem solicitou tratar.`);
+      S.nf = null; await carregar(); await pedBaixarNc(pid); }
+    catch(e) { dbErr(e); }
+    S.busy = false; render(); return;
+  }
   if (!d.numero.trim()) { msg.textContent = 'Informe o número da nota.'; return; }
   // mesma NF do mesmo fornecedor não pode ser cadastrada duas vezes (o banco também confere)
   const nfNorm = v => String(v || '').trim().toLowerCase().replace(/[^0-9a-z]/g, '').replace(/^0+/, '') || '0';
@@ -1815,6 +1951,7 @@ async function nfSave(){
   if (!d.data) { msg.textContent = 'Informe a data de emissão.'; return; }
   const itens = [];
   for (const l of d.linhas) {
+    if (l.entregue === false) continue;
     if (!l.ref.trim() && !l.qtd && !l.vu) continue;
     const q = parseNum(l.qtd), vu = parseNum(l.vu);
     if (!l.ref.trim()) { msg.textContent = 'Há uma linha com quantidade mas sem item.'; return; }
@@ -1848,9 +1985,14 @@ async function nfSave(){
     if (d.pedidoId && !d.editId) {
       const {error:ev} = await sb.rpc('vincular_nota_pedido', {p_unidade:S.unidade, p_id:Number(d.pedidoId), p_nota:id});
       if (ev) toast('A nota foi salva, mas não foi ligada ao pedido: ' + (ev.message || 'erro'));
+      else if (nfFaltas(d).length && !(S.pedidos || []).find(x => String(x.id) === String(d.pedidoId))?.nc) {
+        try { await nfRegistrarNc(d, id); var ncPed = d.pedidoId; }
+        catch(e) { toast('A nota foi salva, mas a não conformidade não foi registrada: ' + (e.message || 'erro')); }
+      }
     }
     S.nf = null; S.nfOpen = id;
     await carregar();
+    if (typeof ncPed !== 'undefined') { toast(`NF salva. Pedido nº ${ncPed}: não conformidade registrada e devolvida para quem solicitou.`); await pedBaixarNc(ncPed); }
   } catch(e) { dbErr(e); }
   S.busy = false; render();
 }
@@ -2005,6 +2147,7 @@ document.addEventListener('click', e => {
     
     case 'updClear': S.upd.vals = {}; break;
     case 'updSave': updSave(); return;
+    case 'nfEntregue': { const l = S.nf?.linhas[+b.dataset.i]; if (l) l.entregue = !!b.checked; b.blur(); break; }
     case 'nfAddLine': S.nf.linhas.push({ref:'',qtd:'',vu:'',lote:'',val:''}); render(); $(`#nf-ref-${S.nf.linhas.length-1}`)?.focus(); return;
     case 'nfDelLine': S.nf.linhas.splice(+b.dataset.i, 1); if (!S.nf.linhas.length) S.nf.linhas.push({ref:'',qtd:'',vu:'',lote:'',val:''}); break;
     case 'nfSave': nfSave(); return;
@@ -2032,6 +2175,12 @@ document.addEventListener('click', e => {
     case 'pedCancelar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Escreva o motivo do cancelamento (pelo menos 5 letras).'; return; }
       pedEtapa('cancelar_pedido', id, {p_motivo:m}, 'Pedido cancelado.'); return; }
     case 'pedFornecedor': pedConfirmarFornecedor(id); return;
+    case 'pedNcPdf': pedBaixarNc(id); return;
+    case 'pedNcNova': pedNcNova(id); return;
+    case 'pedNcDesfazer': S.ped = null; break;
+    case 'pedIr': S.pedOpen = id; S.pedFiltro = 'todos'; setTimeout(() => document.querySelector(`tr[data-id="${id}"]`)?.scrollIntoView({block:'center'}), 50); break;
+    case 'pedNcTratar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Descreva o tratamento (pelo menos 5 letras).'; return; }
+      pedEtapa('tratar_nao_conformidade', id, {p_tratamento:m, p_nova:null}, 'Não conformidade marcada como tratada.'); return; }
     case 'bkToggle': if (e.target.closest('button,a,input,textarea')) return; S.bkOpen = S.bkOpen === id ? null : id; break;
     case 'bkAtualizar': bkCarregar(); return;
     case 'bkRestForm': S.bkRest = id || null; S.bkOpen = null; break;
