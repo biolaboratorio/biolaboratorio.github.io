@@ -1246,7 +1246,7 @@ async function folhaPdf(){
   const L = (x1, y1, x2, y2, e = 0.5, cor = '0.6 0.6 0.6') => { c += `${cor} RG ${e} w ${x1} ${(H - y1).toFixed(2)} m ${x2} ${(H - y2).toFixed(2)} l S\n`; };
   const R = (x, yy, w, h, cor) => { c += `${cor} rg ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re f\n`; };
   const B = (x, yy, w, h) => { c += `0.45 0.45 0.45 RG 0.6 w ${x} ${(H - yy - h).toFixed(2)} ${w} ${h} re S\n`; };
-  // colunas: Item | Und | Saldo no sistema | Mínimo | Contagem | Recebido s/ NF | Observação
+  // colunas: Item | Und | Saldo no sistema | Mínimo | Contagem | Qtd. Pedido | Observação
   const col = {item:M + 4, und:M + 214, saldo:M + 300, min:M + 340, cont:M + 348, rec:M + 412, obs:M + 470};
   const cab = () => {
     if (logo) c += `q 48 0 0 48 ${(D - 48).toFixed(2)} ${(H - 26 - 48).toFixed(2)} cm /Im1 Do Q\n`;
@@ -1258,7 +1258,7 @@ async function folhaPdf(){
     R(M, y, D - M, 26, '0.9 0.9 0.9');
     T(col.item, y + 16, 'Item', 8.5, true); T(col.und, y + 16, 'Und', 8.5, true); T(col.saldo, y + 11, 'Saldo no', 8, true, 'd'); T(col.saldo, y + 21, 'sistema', 8, true, 'd');
     T(col.min, y + 16, 'Mín.', 8, true, 'd'); T(col.cont + 32, y + 11, 'Contagem', 8, true, 'c'); T(col.cont + 32, y + 21, 'física', 8, true, 'c');
-    T(col.rec + 27, y + 11, 'Recebido', 8, true, 'c'); T(col.rec + 27, y + 21, 'sem NF', 8, true, 'c'); T(col.obs, y + 16, 'Observação', 8.5, true);
+    T(col.rec + 27, y + 11, 'Qtd.', 8, true, 'c'); T(col.rec + 27, y + 21, 'Pedido', 8, true, 'c'); T(col.obs, y + 16, 'Observação', 8.5, true);
     y += 26;
   };
   const nova = () => { if (c) paginas.push(c); c = ''; cab(); };
@@ -1306,7 +1306,7 @@ function folhaXlsx(){
   const colL = n => String.fromCharCode(65 + n);
   const cel = (r, ci, v, st = 0) => v === '' || v == null ? `<c r="${colL(ci)}${r}" s="${st}"/>`
     : typeof v === 'number' ? `<c r="${colL(ci)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${colL(ci)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
-  const cab = ['Categoria', 'Item', 'Unidade', 'Saldo no sistema', 'Estoque mínimo', 'Contagem física', 'Recebido sem NF', 'Observação'];
+  const cab = ['Categoria', 'Item', 'Unidade', 'Saldo no sistema', 'Estoque mínimo', 'Contagem física', 'Qtd. Pedido', 'Observação'];
   const linhas = [];
   linhas.push(`<row r="1">${cel(1, 0, 'Folha de Contagem de Estoque', 1)}</row>`);
   linhas.push(`<row r="2">${cel(2, 0, `Unidade: ${un.nome || ''}${un.cnpj ? ' · CNPJ ' + fmtCnpj(un.cnpj) : ''}`)}</row>`);
