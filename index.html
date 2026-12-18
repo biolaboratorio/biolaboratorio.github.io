@@ -321,6 +321,7 @@ tr.inativo td{color:var(--muted)}
 .ped-itens th{white-space:normal;vertical-align:bottom}
 .ped-itens input.ped-aut{width:90px;text-align:right}
 .folha-cont span{font-size:12.5px}
+.nc-trat{font-size:12px;margin-top:3px;max-width:280px;white-space:normal}
 .nc-bloco{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)} .nc-bloco.aberta{border-color:var(--crit);background:var(--crit-soft)}
 .nf-nao-entregue td{background:var(--crit-soft)} .nf-nao-entregue input:disabled{opacity:.5}
 .nf-entregue{font-size:12.5px;margin-bottom:4px;white-space:nowrap}
@@ -1029,9 +1030,10 @@ function pedInfo(ref){
 function pedNcNova(id){
   const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p?.nc || !pode('pedir')) return;
   const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return it ? it.nome + ' — ' + (CATNAME[l.categoria] || '') : ''; };
-  const linhas = (p.nc.itens || []).map(l => ({ref:ref(l), qtd:String(l.faltante).replace('.', ',')})).filter(l => l.ref);
+  const pend = (p.nc.itens || []).map((l, i) => ({l, i:i + 1})).filter(x => !x.l.tratado);
+  const linhas = pend.map(({l, i}) => ({ref:ref(l), qtd:String(l.faltante).replace('.', ','), ncIdx:i})).filter(l => l.ref);
   S.ped = {linhas: linhas.length ? linhas : [{ref:'', qtd:''}], ncOrigem:String(p.id)};
-  if (linhas.length < (p.nc.itens || []).length) toast('Alguns itens não estão mais ativos no cadastro e ficaram de fora.');
+  if (linhas.length < pend.length) toast('Alguns itens não estão mais ativos no cadastro e ficaram de fora.');
   render(); setTimeout(() => $('#ped-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
 async function pedEnviar(){
@@ -1052,7 +1054,12 @@ async function pedEnviar(){
     const {data, error} = await sb.rpc('criar_pedido', {p_unidade:S.unidade, p_itens:itens});
     if (error) throw (/criar_pedido|schema cache|function/i.test(error.message || '') ? new Error('Para usar a Solicitação de Material, rode o arquivo 15-solicitacao-pedido.sql no Supabase.') : error);
     toast(`Pedido nº ${data} enviado. Status: Solicitado.`);
-    if (d.ncOrigem) { const {error:et} = await sb.rpc('tratar_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.ncOrigem), p_tratamento:'', p_nova:Number(data)});
+    if (d.ncOrigem) {
+      const idx = [...new Set(d.linhas.filter(l => l.ncIdx && l.ref.trim()).map(l => l.ncIdx))];
+      let et = null;
+      if (idx.length) ({error:et} = await sb.rpc('tratar_itens_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.ncOrigem), p_itens:idx, p_tratamento:'', p_nova:Number(data)}));
+      if (et && /tratar_itens_nao_conformidade|schema cache|could not find the function/i.test(et.message || ''))
+        ({error:et} = await sb.rpc('tratar_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.ncOrigem), p_tratamento:'', p_nova:Number(data)}));
       if (et) toast('A solicitação foi enviada, mas a não conformidade não foi marcada como tratada: ' + (et.message || 'erro')); }
     S.ped = null; S.pedOpen = String(data); S.pedFiltro = 'todos';
     await carregar();
@@ -1064,6 +1071,7 @@ async function pedEtapa(fn, id, args, ok){
   S.busy = true; render();
   try {
     const {error} = await sb.rpc(fn, {p_unidade:S.unidade, p_id:Number(id), ...args});
+    if (error && fn === 'tratar_itens_nao_conformidade' && /tratar_itens_nao_conformidade|schema cache|could not find the function/i.test(error.message || '')) throw new Error('Para tratar a não conformidade item a item, rode o arquivo 44-tratar-nc-por-item.sql no Supabase.');
     if (error) throw (fn === 'cancelar_pedido' && /não pode mais ser cancelado|Só quem fez o pedido \(ou/i.test(error.message || '') ? new Error('Para cancelar pedidos autorizados ou já pedidos ao fornecedor, rode o arquivo 17-cancelar-pedido.sql no Supabase.') : error);
     toast(`Pedido nº ${id}: ${ok}`); S.pedAcao = null;
     await carregar();
@@ -1216,16 +1224,28 @@ async function pdfPedido(p, forn){
   return pdfMontar(finais, logo);
 }
 const podeTratarNc = p => p.solicitado_por === S.uid || perfilAtual() === 'admin' || podeEtapa('autorizar');
+function ncTratarForm(p){
+  const id = String(p.id), pend = (p.nc.itens || []).map((l, i) => ({l, i:i + 1})).filter(x => !x.l.tratado);
+  return `<div class="stack ped-forn" style="gap:10px"><div><b>Quais itens foram tratados?</b> <span class="muted">Marque só os que já chegaram ou foram resolvidos. Os outros continuam pendentes.</span></div>
+    <div class="forn-lista">${pend.map(({l, i}) => `<label class="chk forn-op"><input type="checkbox" data-nctrat value="${i}"> <span><b>${esc(l.nome)}</b><span class="muted">faltavam ${fmtN(l.faltante)} ${esc(l.unidade || '')} · ${l.tipo === 'parcial' ? 'entrega parcial' : 'não entregue'}</span></span></label>`).join('')}</div>
+    ${pend.length > 1 ? `<div><button class="ghost sm" data-act="ncTodos">Marcar todos</button></div>` : ''}
+    <label class="f">Como foi tratado (obrigatório)<textarea id="ped-motivo" rows="2" maxlength="500" placeholder="Ex.: chegou na NF 18.250 em 20/12; comprado em outro fornecedor"></textarea></label>
+    <div id="ped-msg" class="delta-neg" role="alert"></div>
+    <div class="row"><button class="primary sm" data-act="pedNcTratar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Marcar selecionados como tratados</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
+}
 function pedNcBloco(p){
   const nc = p.nc, aberta = nc.status === 'aberta', nota = nc.nota_id ? (S.notas || []).find(n => n._id === nc.nota_id) || {numero:nc.nota_numero || ''} : null;
-  return `<div class="nc-bloco ${aberta ? 'aberta' : ''}"><div class="row spread"><div><b>${aberta ? 'Não conformidade na entrega · aguardando tratamento' : 'Não conformidade na entrega · tratada'}</b>
+  const tot = (nc.itens || []).length, feitos = (nc.itens || []).filter(l => l.tratado).length;
+  return `<div class="nc-bloco ${aberta ? 'aberta' : ''}"><div class="row spread"><div><b>${aberta ? `Não conformidade na entrega · aguardando tratamento${feitos ? ` (${feitos} de ${tot} itens tratados)` : ''}` : 'Não conformidade na entrega · tratada'}</b>
       <div class="muted" style="font-size:12.5px">Registrada por ${esc(nameOf(nc.por) || '—')} em ${esc(pdfDataHora(nc.em))}${nota ? ` · NF ${esc(nota.numero)}` : ' · nada foi entregue'}. ${aberta ? `Devolvida a ${esc(nameOf(p.solicitado_por) || 'quem solicitou')} para tratar.` : ''}</div></div>
       <button class="sm" data-act="pedNcPdf" data-id="${esc(p.id)}">PDF da não conformidade</button></div>
-    <div class="tablewrap ped-itens-wrap"><table class="ped-itens"><thead><tr><th>Item</th><th class="n">Pedida</th><th class="n">Entregue</th><th class="n">Faltante</th><th>Situação</th></tr></thead><tbody>
-      ${(nc.itens || []).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.pedida)} <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.entregue)}</td><td class="n"><b>${fmtN(l.faltante)}</b></td><td><span class="pill ${l.tipo === 'parcial' ? 'warn' : 'crit'}">${l.tipo === 'parcial' ? 'Parcial' : 'Não entregue'}</span></td></tr>`).join('')}
+    <div class="tablewrap ped-itens-wrap"><table class="ped-itens"><thead><tr><th>Item</th><th class="n">Pedida</th><th class="n">Entregue</th><th class="n">Faltante</th><th>Situação</th><th>Tratamento</th></tr></thead><tbody>
+      ${(nc.itens || []).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.pedida)} <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.entregue)}</td><td class="n"><b>${fmtN(l.faltante)}</b></td><td><span class="pill ${l.tipo === 'parcial' ? 'warn' : 'crit'}">${l.tipo === 'parcial' ? 'Parcial' : 'Não entregue'}</span></td>
+        <td>${l.tratado ? `<span class="pill ok">Tratado</span><div class="muted nc-trat">${esc(l.tratamento || '')} · ${esc(nameOf(l.tratado_por) || '')}, ${esc(pdfDataHora(l.tratado_em))}${l.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(l.nova_solicitacao)}">Ver nº ${esc(l.nova_solicitacao)}</button>` : ''}</div>`
+          : nc.status === 'tratada' ? '<span class="pill ok">Tratado</span>' : '<span class="pill warn">Pendente</span>'}</td></tr>`).join('')}
     </tbody></table></div>
     ${nc.obs ? `<div><b>Observação:</b> ${esc(nc.obs)}</div>` : ''}
-    ${!aberta ? `<div><b>Tratamento:</b> ${esc(nc.tratamento || '')} <span class="muted">· ${esc(nameOf(nc.tratada_por) || '')}, ${esc(pdfDataHora(nc.tratada_em))}</span>${nc.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(nc.nova_solicitacao)}">Ver solicitação nº ${esc(nc.nova_solicitacao)}</button>` : ''}</div>` : ''}
+    ${!aberta && !feitos ? `<div><b>Tratamento:</b> ${esc(nc.tratamento || '')} <span class="muted">· ${esc(nameOf(nc.tratada_por) || '')}, ${esc(pdfDataHora(nc.tratada_em))}</span>${nc.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(nc.nova_solicitacao)}">Ver solicitação nº ${esc(nc.nova_solicitacao)}</button>` : ''}</div>` : ''}
   </div>`;
 }
 // ---------- folha de contagem (Atualização de Estoque): PDF e Excel ----------
@@ -1388,7 +1408,9 @@ async function pdfNaoConformidade(p){
     if (y + h > H - 150) { L(M, y, D, y); nova(); cabTab(); }
     ls.forEach((t, k) => T(cx.d, y + 14 + k * 12, t, 10));
     T(cx.p, y + 14, fmtN(l.pedida) + ' ' + (l.unidade || ''), 10, false, 'd'); T(cx.e, y + 14, fmtN(l.entregue), 10, false, 'd');
-    T(cx.f, y + 14, fmtN(l.faltante), 10, true, 'd'); T(cx.s, y + 14, l.tipo === 'parcial' ? 'Parcial' : 'Não entregue', 9.5, true, 'e', '0.7 0.1 0.1');
+    T(cx.f, y + 14, fmtN(l.faltante), 10, true, 'd');
+    if (l.tratado || nc.status === 'tratada') T(cx.s, y + 14, 'Tratado', 9.5, true, 'e', '0.1 0.45 0.2');
+    else T(cx.s, y + 14, l.tipo === 'parcial' ? 'Parcial' : 'Não entregue', 9.5, true, 'e', '0.7 0.1 0.1');
     y += h + 2; L(M, y, D, y, 0.4, '0.75 0.75 0.75');
   }
   y += 22;
@@ -1397,7 +1419,10 @@ async function pdfNaoConformidade(p){
     T(M, y, rot, 10, true); ls.forEach((t, k) => T(M + pdfLarg(rot + ' ', 10, true), y + k * 13, t, 10)); y += ls.length * 13 + 6; };
   bloco('Observação:', nc.obs);
   bloco('Encaminhamento:', `Devolvido a ${nameOf(p.solicitado_por) || 'quem solicitou'} para tratar (nova solicitação de material ou outra providência).`);
-  if (nc.status === 'tratada') bloco('Tratamento:', `${nc.tratamento || ''} (${nameOf(nc.tratada_por) || ''}, ${pdfDataHora(nc.tratada_em)})`);
+  const tratados = (nc.itens || []).filter(l => l.tratado);
+  if (tratados.length) tratados.forEach(l => bloco(`Tratado · ${l.nome}:`, `${l.tratamento || ''} (${nameOf(l.tratado_por) || ''}, ${pdfDataHora(l.tratado_em)})`));
+  else if (nc.status === 'tratada') bloco('Tratamento:', `${nc.tratamento || ''} (${nameOf(nc.tratada_por) || ''}, ${pdfDataHora(nc.tratada_em)})`);
+  if (nc.status === 'aberta' && tratados.length) bloco('Pendentes:', (nc.itens || []).filter(l => !l.tratado).map(l => l.nome).join('; '));
   const ya = H - 92;
   L(M + 10, ya, M + 220, ya, 0.8, '0.2 0.2 0.2'); L(D - 220, ya, D - 10, ya, 0.8, '0.2 0.2 0.2');
   T(M + 115, ya + 13, nameOf(nc.por) || '', 10, true, 'c'); T(M + 115, ya + 26, 'Recebimento', 9, false, 'c', '0.3 0.3 0.3');
@@ -1531,8 +1556,8 @@ function vPedidos(){
       if (ac === 'recusar') b.push(motivoBox('Motivo da recusa (obrigatório)', 'pedRecusar', 'Recusar pedido'));
       if (ac === 'cancelar') b.push(motivoBox('Motivo do cancelamento (obrigatório)', 'pedCancelar', 'Cancelar pedido'));
       if (ac === 'fornecedor') b.push(pedFornForm(p));
-      if (p.nc?.status === 'aberta' && podeTratarNc(p) && !ac) b.push(`${pode('pedir') ? `<button class="primary sm" data-act="pedNcNova" data-id="${id}">Gerar nova solicitação com os itens faltantes</button>` : ''}<button class="sm" data-act="pedAcao" data-acao="nctratar" data-id="${id}">Marcar não conformidade como tratada</button>`);
-      if (ac === 'nctratar') b.push(motivoBox('Como a não conformidade foi tratada (obrigatório)', 'pedNcTratar', 'Marcar como tratada').replace('class="danger sm"', 'class="primary sm"'));
+      if (p.nc?.status === 'aberta' && podeTratarNc(p) && !ac) b.push(`${pode('pedir') ? `<button class="primary sm" data-act="pedNcNova" data-id="${id}">Gerar nova solicitação com os itens faltantes</button>` : ''}<button class="sm" data-act="pedAcao" data-acao="nctratar" data-id="${id}">Marcar itens como tratados</button>`);
+      if (ac === 'nctratar') b.push(ncTratarForm(p));
       acoes = b.filter(Boolean).join('');
     }
     return `<tr class="click${open ? ' aberta' : ''}" data-act="pedToggle" data-id="${id}" aria-expanded="${open}"><td class="num"><b>${id}</b></td><td>${fmtD(dataLocal(p.solicitado_em))} <span class="muted">${fmtH(p.solicitado_em)}</span></td>
@@ -2311,8 +2336,14 @@ document.addEventListener('click', e => {
     case 'pedNcNova': pedNcNova(id); return;
     case 'pedNcDesfazer': S.ped = null; break;
     case 'pedIr': S.pedOpen = id; S.pedFiltro = 'todos'; setTimeout(() => document.querySelector(`tr[data-id="${id}"]`)?.scrollIntoView({block:'center'}), 50); break;
-    case 'pedNcTratar': { const m = ($('#ped-motivo')?.value || '').trim(); if (m.length < 5) { const x = $('#ped-msg'); if (x) x.textContent = 'Descreva o tratamento (pelo menos 5 letras).'; return; }
-      pedEtapa('tratar_nao_conformidade', id, {p_tratamento:m, p_nova:null}, 'Não conformidade marcada como tratada.'); return; }
+    case 'ncTodos': document.querySelectorAll('[data-nctrat]').forEach(c => { c.checked = true; }); return;
+    case 'pedNcTratar': { const m = ($('#ped-motivo')?.value || '').trim(), x = $('#ped-msg');
+      const idx = [...document.querySelectorAll('[data-nctrat]:checked')].map(c => Number(c.value));
+      if (!idx.length) { if (x) x.textContent = 'Marque pelo menos um item tratado.'; return; }
+      if (m.length < 5) { if (x) x.textContent = 'Descreva o tratamento (pelo menos 5 letras).'; return; }
+      const p = (S.pedidos || []).find(q => String(q.id) === String(id)), resta = (p?.nc?.itens || []).filter(l => !l.tratado).length - idx.length;
+      pedEtapa('tratar_itens_nao_conformidade', id, {p_itens:idx, p_tratamento:m, p_nova:null}, resta > 0 ? `${idx.length} ${idx.length === 1 ? 'item tratado' : 'itens tratados'}. Ainda ${resta === 1 ? 'falta 1 item' : 'faltam ' + resta + ' itens'}.` : 'Não conformidade tratada: todos os itens resolvidos.')
+        .catch(() => {}); return; }
     case 'bkToggle': if (e.target.closest('button,a,input,textarea')) return; S.bkOpen = S.bkOpen === id ? null : id; break;
     case 'bkAtualizar': bkCarregar(); return;
     case 'bkRestForm': S.bkRest = id || null; S.bkOpen = null; break;
