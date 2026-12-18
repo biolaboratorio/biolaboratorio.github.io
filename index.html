@@ -321,6 +321,10 @@ tr.inativo td{color:var(--muted)}
 .ped-itens th{white-space:normal;vertical-align:bottom}
 .ped-itens input.ped-aut{width:90px;text-align:right}
 .folha-cont span{font-size:12.5px}
+.nc-modo{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;margin:0}
+.nc-modo legend{font-size:12.5px;font-weight:600;padding:0 4px}
+.nc-modo .chk{align-items:flex-start}
+.nc-modo input{margin-top:3px;flex:none}
 .nc-trat{font-size:12px;margin-top:3px;max-width:280px;white-space:normal}
 .nc-bloco{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)} .nc-bloco.aberta{border-color:var(--crit);background:var(--crit-soft)}
 .nf-nao-entregue td{background:var(--crit-soft)} .nf-nao-entregue input:disabled{opacity:.5}
@@ -1086,6 +1090,23 @@ function pedParaNota(id){
   S.nfSoExcluidas = false; location.hash = 'notas';
   setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
 }
+// itens da não conformidade recebidos depois: abre a nota (nova ou a do pedido) já com esses itens
+function ncParaNota(id, idx, modo, obs){
+  const p = (S.pedidos || []).find(x => String(x.id) === String(id)); if (!p?.nc || !pode('notas')) return;
+  const ref = l => { const it = S.cats[l.categoria]?.itens?.[l.itemId]; return (it?.nome || l.nome) + ' — ' + (CATNAME[l.categoria] || ''); };
+  const linhas = idx.map(i => ({i, l:p.nc.itens[i - 1]})).filter(x => x.l).map(({i, l}) => ({ref:ref(l), qtd:String(l.faltante).replace('.', ','), vu:'', lote:'', val:'', ncIdx:i}));
+  const ncTrat = {pedId:String(p.id), obs:obs || '', modo};
+  if (modo === 'mesma') {
+    nfEdit(p.nota_id); if (!S.nf) return toast('Não foi possível abrir a nota do pedido.');
+    S.nf.linhas = [...S.nf.linhas.filter(l => l.ref || l.qtd), ...linhas];
+  } else {
+    const notaOrig = (S.notas || []).find(n => n._id === p.nota_id);
+    S.nf = {editId:null, numero:'', data:today(), fornecedor:notaOrig?.fornecedor || p.nc.nota_fornecedor || ((p.fornecedores || []).length === 1 ? p.fornecedores[0].nome : p.fornecedor || ''),
+      obs:`Itens recebidos depois · pedido nº ${p.id}`, total:'', entrada:true, linhas};
+  }
+  S.nf.ncTrat = ncTrat; S.pedAcao = null; S.nfSoExcluidas = false; location.hash = 'notas';
+  setTimeout(() => $('#nf-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
+}
 // último preço de um item do pedido: o registrado no item; se não houver, o da nota fiscal mais recente com valor
 function precoPrevisto(l){
   const x = S.cats[l.categoria]?.itens?.[l.itemId] || S.inativos?.[l.categoria]?.[l.itemId];
@@ -1229,9 +1250,13 @@ function ncTratarForm(p){
   return `<div class="stack ped-forn" style="gap:10px"><div><b>Quais itens foram tratados?</b> <span class="muted">Marque só os que já chegaram ou foram resolvidos. Os outros continuam pendentes.</span></div>
     <div class="forn-lista">${pend.map(({l, i}) => `<label class="chk forn-op"><input type="checkbox" data-nctrat value="${i}"> <span><b>${esc(l.nome)}</b><span class="muted">faltavam ${fmtN(l.faltante)} ${esc(l.unidade || '')} · ${l.tipo === 'parcial' ? 'entrega parcial' : 'não entregue'}</span></span></label>`).join('')}</div>
     ${pend.length > 1 ? `<div><button class="ghost sm" data-act="ncTodos">Marcar todos</button></div>` : ''}
-    <label class="f">Como foi tratado (obrigatório)<textarea id="ped-motivo" rows="2" maxlength="500" placeholder="Ex.: chegou na NF 18.250 em 20/12; comprado em outro fornecedor"></textarea></label>
+    ${(() => { const notaP = p.nota_id && (S.notas || []).find(n => n._id === p.nota_id && !n.excluidaEm), notaOk = !!notaP;
+      const ops = pode('notas') ? [['nova', 'Recebidos com uma <b>nova nota fiscal</b>'], ...(notaOk ? [['mesma', `Recebidos na <b>mesma nota do pedido</b> (NF ${esc(notaP?.numero || '')})`]] : []), ['sem', 'Sem nota fiscal (comprado em outro lugar, cancelado, etc.)']] : [['sem', 'Marcar como tratado']];
+      return `<fieldset class="nc-modo"><legend>Entrada dos itens recebidos</legend>${ops.map(([v, t], k) => `<label class="chk"><input type="radio" name="nc-modo" value="${v}" ${k === 0 ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
+        ${pode('notas') ? '<div class="muted" style="font-size:12px">Com nota fiscal, os itens marcados vão para o formulário da nota; ao salvar, entram no estoque e ficam tratados aqui.</div>' : ''}</fieldset>`; })()}
+    <label class="f"><span id="nc-obs-rot">${pode('notas') ? 'Observação (opcional)' : 'Como foi tratado (obrigatório)'}</span><textarea id="ped-motivo" rows="2" maxlength="500" placeholder="Ex.: chegou em 20/12; comprado em outro fornecedor"></textarea></label>
     <div id="ped-msg" class="delta-neg" role="alert"></div>
-    <div class="row"><button class="primary sm" data-act="pedNcTratar" data-id="${id}" ${S.busy ? 'disabled' : ''}>Marcar selecionados como tratados</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
+    <div class="row"><button class="primary sm" id="nc-ok" data-act="pedNcTratar" data-id="${id}" ${S.busy ? 'disabled' : ''}>${pode('notas') ? 'Continuar para a nota fiscal' : 'Marcar selecionados como tratados'}</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
 }
 function pedNcBloco(p){
   const nc = p.nc, aberta = nc.status === 'aberta', nota = nc.nota_id ? (S.notas || []).find(n => n._id === nc.nota_id) || {numero:nc.nota_numero || ''} : null;
@@ -1487,6 +1512,9 @@ function pedFornForm(p){
     <div class="row"><button class="primary sm" id="ped-forn-ok" data-act="pedFornecedor" data-id="${id}" ${S.busy || !ativos.length ? 'disabled' : ''}>Confirmar e gerar PDF</button><button class="sm" data-act="pedAcao" data-id="${id}">Voltar</button></div></div>`;
 }
 document.addEventListener('change', e => {
+  if (e.target.name === 'nc-modo') { const sem = e.target.value === 'sem', b = $('#nc-ok'), r = $('#nc-obs-rot');
+    if (b) b.textContent = sem ? 'Marcar selecionados como tratados' : 'Continuar para a nota fiscal';
+    if (r) r.textContent = sem ? 'Como foi tratado (obrigatório)' : 'Observação (opcional)'; return; }
   if (!e.target.matches('[data-pedforn]')) return;
   const n = document.querySelectorAll('[data-pedforn]:checked').length, b = $('#ped-forn-ok'); if (!b) return;
   b.textContent = n > 1 ? `Pedir cotação a ${n} fornecedores e gerar PDFs` : 'Confirmar e gerar PDF';
@@ -1656,6 +1684,7 @@ function vNotas(){
     <div><div class="eyebrow">Compras</div><h2>Notas Fiscais</h2></div>
     ${notasKpis()}
     ${pode('notas') ? `<section class="panel stack" style="gap:14px" id="nf-form">
+      ${d.ncTrat ? `<div class="notice">Itens que faltaram na entrega do <b>pedido nº ${esc(d.ncTrat.pedId)}</b>${d.ncTrat.modo === 'mesma' ? ', acrescentados a esta nota (confira o valor total da NF)' : ''}. Ao salvar, entram no estoque e ficam tratados na não conformidade.</div>` : ''}
       <div class="row spread"><h3>${d.editId ? 'Editar nota fiscal' : 'Cadastrar nota fiscal'}</h3>${d.editId ? `<button class="sm" data-act="nfNew">Cancelar edição</button>` : d.pedidoId ? `<button class="sm" data-act="nfNew">Limpar</button>` : ''}</div>
       ${d.pedidoId ? `<div class="notice">Nota a partir do <b>Pedido nº ${esc(d.pedidoId)}</b>: os itens e as quantidades vieram do pedido. Confira com a nota, preencha número, valores, lote e validade.</div>` : ''}
       <div class="form">
@@ -2145,8 +2174,18 @@ async function nfSave(){
         catch(e) { toast('A nota foi salva, mas a não conformidade não foi registrada: ' + (e.message || 'erro')); }
       }
     }
+    if (d.ncTrat) {
+      const idx = [...new Set(d.linhas.filter(l => l.ncIdx && l.ref.trim() && parseNum(l.qtd) > 0).map(l => l.ncIdx))];
+      if (idx.length) {
+        const txt = `Recebido na NF ${d.numero.trim()}${d.ncTrat.modo === 'mesma' ? ' (acrescentado à nota do pedido)' : ''}${d.ncTrat.obs ? ' — ' + d.ncTrat.obs : ''}`;
+        const {error:et} = await sb.rpc('tratar_itens_nao_conformidade', {p_unidade:S.unidade, p_id:Number(d.ncTrat.pedId), p_itens:idx, p_tratamento:txt, p_nova:null});
+        if (et) toast('A nota foi salva, mas os itens não foram marcados como tratados: ' + (et.message || 'erro'));
+        else var ncOk = `${idx.length} ${idx.length === 1 ? 'item tratado' : 'itens tratados'} no pedido nº ${d.ncTrat.pedId}`;
+      }
+    }
     S.nf = null; S.nfOpen = id;
     await carregar();
+    if (typeof ncOk !== 'undefined') toast(`NF ${d.numero.trim()} salva e lançada no estoque. ${ncOk}.`);
     if (typeof ncPed !== 'undefined') { toast(`NF salva. Pedido nº ${ncPed}: não conformidade registrada e devolvida para quem solicitou.`); await pedBaixarNc(ncPed); }
   } catch(e) { dbErr(e); }
   S.busy = false; render();
@@ -2340,6 +2379,8 @@ document.addEventListener('click', e => {
     case 'pedNcTratar': { const m = ($('#ped-motivo')?.value || '').trim(), x = $('#ped-msg');
       const idx = [...document.querySelectorAll('[data-nctrat]:checked')].map(c => Number(c.value));
       if (!idx.length) { if (x) x.textContent = 'Marque pelo menos um item tratado.'; return; }
+      const modo = document.querySelector('[name="nc-modo"]:checked')?.value || 'sem';
+      if (modo !== 'sem') { ncParaNota(id, idx, modo, m); return; }
       if (m.length < 5) { if (x) x.textContent = 'Descreva o tratamento (pelo menos 5 letras).'; return; }
       const p = (S.pedidos || []).find(q => String(q.id) === String(id)), resta = (p?.nc?.itens || []).filter(l => !l.tratado).length - idx.length;
       pedEtapa('tratar_itens_nao_conformidade', id, {p_itens:idx, p_tratamento:m, p_nova:null}, resta > 0 ? `${idx.length} ${idx.length === 1 ? 'item tratado' : 'itens tratados'}. Ainda ${resta === 1 ? 'falta 1 item' : 'faltam ' + resta + ' itens'}.` : 'Não conformidade tratada: todos os itens resolvidos.')
