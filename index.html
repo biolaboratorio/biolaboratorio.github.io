@@ -325,6 +325,7 @@ tr.inativo td{color:var(--muted)}
 .nc-modo legend{font-size:12.5px;font-weight:600;padding:0 4px}
 .nc-modo .chk{align-items:flex-start}
 .nc-modo input{margin-top:3px;flex:none}
+.nc-desf{padding:2px 6px;font-size:12px;margin-left:4px}
 .nc-trat{font-size:12px;margin-top:3px;max-width:280px;white-space:normal}
 .nc-bloco{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)} .nc-bloco.aberta{border-color:var(--crit);background:var(--crit-soft)}
 .nf-nao-entregue td{background:var(--crit-soft)} .nf-nao-entregue input:disabled{opacity:.5}
@@ -1075,9 +1076,10 @@ async function pedEtapa(fn, id, args, ok){
   S.busy = true; render();
   try {
     const {error} = await sb.rpc(fn, {p_unidade:S.unidade, p_id:Number(id), ...args});
+    if (error && fn === 'desfazer_tratamento_nc' && /desfazer_tratamento_nc|schema cache|could not find the function/i.test(error.message || '')) throw new Error('Para desfazer tratamentos, rode o arquivo 45-desfazer-tratamento-nc.sql no Supabase.');
     if (error && fn === 'tratar_itens_nao_conformidade' && /tratar_itens_nao_conformidade|schema cache|could not find the function/i.test(error.message || '')) throw new Error('Para tratar a não conformidade item a item, rode o arquivo 44-tratar-nc-por-item.sql no Supabase.');
     if (error) throw (fn === 'cancelar_pedido' && /não pode mais ser cancelado|Só quem fez o pedido \(ou/i.test(error.message || '') ? new Error('Para cancelar pedidos autorizados ou já pedidos ao fornecedor, rode o arquivo 17-cancelar-pedido.sql no Supabase.') : error);
-    toast(`Pedido nº ${id}: ${ok}`); S.pedAcao = null;
+    toast(`Pedido nº ${id}: ${ok}`); S.pedAcao = null; S.ncDesf = null;
     await carregar();
   } catch(e) { dbErr(e); }
   S.busy = false; render();
@@ -1260,15 +1262,21 @@ function ncTratarForm(p){
 }
 function pedNcBloco(p){
   const nc = p.nc, aberta = nc.status === 'aberta', nota = nc.nota_id ? (S.notas || []).find(n => n._id === nc.nota_id) || {numero:nc.nota_numero || ''} : null;
-  const tot = (nc.itens || []).length, feitos = (nc.itens || []).filter(l => l.tratado).length;
+  const tot = (nc.itens || []).length, feitos = (nc.itens || []).filter(l => l.tratado).length, podeDesf = podeTratarNc(p);
+  const desf = S.ncDesf && S.ncDesf.id === String(p.id) ? (nc.itens || [])[S.ncDesf.i - 1] : null;
   return `<div class="nc-bloco ${aberta ? 'aberta' : ''}"><div class="row spread"><div><b>${aberta ? `Não conformidade na entrega · aguardando tratamento${feitos ? ` (${feitos} de ${tot} itens tratados)` : ''}` : 'Não conformidade na entrega · tratada'}</b>
       <div class="muted" style="font-size:12.5px">Registrada por ${esc(nameOf(nc.por) || '—')} em ${esc(pdfDataHora(nc.em))}${nota ? ` · NF ${esc(nota.numero)}` : ' · nada foi entregue'}. ${aberta ? `Devolvida a ${esc(nameOf(p.solicitado_por) || 'quem solicitou')} para tratar.` : ''}</div></div>
       <button class="sm" data-act="pedNcPdf" data-id="${esc(p.id)}">PDF da não conformidade</button></div>
     <div class="tablewrap ped-itens-wrap"><table class="ped-itens"><thead><tr><th>Item</th><th class="n">Pedida</th><th class="n">Entregue</th><th class="n">Faltante</th><th>Situação</th><th>Tratamento</th></tr></thead><tbody>
-      ${(nc.itens || []).map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.pedida)} <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.entregue)}</td><td class="n"><b>${fmtN(l.faltante)}</b></td><td><span class="pill ${l.tipo === 'parcial' ? 'warn' : 'crit'}">${l.tipo === 'parcial' ? 'Parcial' : 'Não entregue'}</span></td>
-        <td>${l.tratado ? `<span class="pill ok">Tratado</span><div class="muted nc-trat">${esc(l.tratamento || '')} · ${esc(nameOf(l.tratado_por) || '')}, ${esc(pdfDataHora(l.tratado_em))}${l.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(l.nova_solicitacao)}">Ver nº ${esc(l.nova_solicitacao)}</button>` : ''}</div>`
-          : nc.status === 'tratada' ? '<span class="pill ok">Tratado</span>' : '<span class="pill warn">Pendente</span>'}</td></tr>`).join('')}
+      ${(nc.itens || []).map((l, ix) => `<tr><td>${esc(l.nome)}</td><td class="n">${fmtN(l.pedida)} <span class="muted">${esc(l.unidade || '')}</span></td><td class="n">${fmtN(l.entregue)}</td><td class="n"><b>${fmtN(l.faltante)}</b></td><td><span class="pill ${l.tipo === 'parcial' ? 'warn' : 'crit'}">${l.tipo === 'parcial' ? 'Parcial' : 'Não entregue'}</span></td>
+        <td>${l.tratado || nc.status === 'tratada' ? `<span class="pill ok">Tratado</span>${podeDesf ? ` <button class="ghost sm nc-desf" data-act="ncDesfForm" data-id="${esc(p.id)}" data-i="${ix + 1}" title="Desfazer o tratamento deste item">Desfazer</button>` : ''}<div class="muted nc-trat">${esc(l.tratamento || nc.tratamento || '')} · ${esc(nameOf(l.tratado_por || nc.tratada_por) || '')}, ${esc(pdfDataHora(l.tratado_em || nc.tratada_em))}${l.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(l.nova_solicitacao)}">Ver nº ${esc(l.nova_solicitacao)}</button>` : ''}</div>`
+          : '<span class="pill warn">Pendente</span>'}${(l.desfeitos || []).length ? `<div class="muted nc-trat" title="${esc(l.desfeitos.map(x => `${x.tratamento || ''} — desfeito por ${nameOf(x.desfeito_por) || ''} em ${pdfDataHora(x.desfeito_em)}: ${x.motivo || ''}`).join('\n'))}">${l.desfeitos.length === 1 ? '1 tratamento desfeito' : l.desfeitos.length + ' tratamentos desfeitos'}</div>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
+    ${desf ? `<div class="motivo-exc stack" style="gap:8px"><div><b>Desfazer o tratamento de ${esc(desf.nome)}?</b> O item volta a ficar pendente${aberta ? '' : ' e a não conformidade reabre'}.
+        ${/NF /.test(desf.tratamento || '') ? ' <b>A nota fiscal continua lançada:</b> se a entrada no estoque foi errada, edite ou exclua a nota em Notas Fiscais.' : ''}${desf.nova_solicitacao ? ` A solicitação nº ${esc(desf.nova_solicitacao)} continua; cancele-a se não for mais necessária.` : ''}</div>
+        <label class="f">Motivo (obrigatório)<textarea id="nc-desf-motivo" rows="2" maxlength="500" placeholder="Ex.: marquei o item errado"></textarea></label>
+        <div id="nc-desf-msg" class="delta-neg" role="alert"></div>
+        <div class="row"><button class="danger sm" data-act="ncDesfazer" data-id="${esc(p.id)}" ${S.busy ? 'disabled' : ''}>Desfazer tratamento</button><button class="sm" data-act="ncDesfForm" data-id="">Voltar</button></div></div>` : ''}
     ${nc.obs ? `<div><b>Observação:</b> ${esc(nc.obs)}</div>` : ''}
     ${!aberta && !feitos ? `<div><b>Tratamento:</b> ${esc(nc.tratamento || '')} <span class="muted">· ${esc(nameOf(nc.tratada_por) || '')}, ${esc(pdfDataHora(nc.tratada_em))}</span>${nc.nova_solicitacao ? ` <button class="ghost sm" data-act="pedIr" data-id="${esc(nc.nova_solicitacao)}">Ver solicitação nº ${esc(nc.nova_solicitacao)}</button>` : ''}</div>` : ''}
   </div>`;
@@ -2375,6 +2383,11 @@ document.addEventListener('click', e => {
     case 'pedNcNova': pedNcNova(id); return;
     case 'pedNcDesfazer': S.ped = null; break;
     case 'pedIr': S.pedOpen = id; S.pedFiltro = 'todos'; setTimeout(() => document.querySelector(`tr[data-id="${id}"]`)?.scrollIntoView({block:'center'}), 50); break;
+    case 'ncDesfForm': S.ncDesf = id ? {id, i:Number(b.dataset.i)} : null; break;
+    case 'ncDesfazer': { const m = ($('#nc-desf-motivo')?.value || '').trim(), x = $('#nc-desf-msg');
+      if (m.length < 5) { if (x) x.textContent = 'Informe o motivo (pelo menos 5 letras).'; return; }
+      const i = S.ncDesf?.i; if (!i) return;
+      pedEtapa('desfazer_tratamento_nc', id, {p_item:i, p_motivo:m}, 'tratamento desfeito: o item voltou a ficar pendente.'); return; }
     case 'ncTodos': document.querySelectorAll('[data-nctrat]').forEach(c => { c.checked = true; }); return;
     case 'pedNcTratar': { const m = ($('#ped-motivo')?.value || '').trim(), x = $('#ped-msg');
       const idx = [...document.querySelectorAll('[data-nctrat]:checked')].map(c => Number(c.value));
